@@ -1,0 +1,12 @@
+library/
+temp/
+local/
+build/
+profiles/
+native/
+node_modules/
+.creator/
+.idea/
+.vscode/
+*.log
+.DS_Store

@@ -1,0 +1,8 @@
+{
+    "debug": false,
+    "sourceMaps": false,
+    "useSplashScreen": false,
+    "mainBundleCompressionType": "merge_all_json",
+    "experimentalEraseModules": true,
+    "mangleProperties": true
+}

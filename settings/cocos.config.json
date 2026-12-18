@@ -1,0 +1,40 @@
+{
+    "engine": {
+        "configs": {
+            "defaultConfig": {
+                "name": "3D Tree",
+                "flags": {
+                    "LOAD_BULLET_MANUALLY": false,
+                    "LOAD_PHYSX_MANUALLY": false,
+                    "LOAD_BOX2D_MANUALLY": false,
+                    "LOAD_SPINE_MANUALLY": false
+                },
+                "includeModules": [
+                    "base",
+                    "gfx-webgl2",
+                    "animation",
+                    "3d",
+                    "2d",
+                    "ui",
+                    "graphics",
+                    "audio",
+                    "custom-pipeline"
+                ],
+                "noDeprecatedFeatures": {
+                    "value": true,
+                    "version": ""
+                }
+            }
+        },
+        "globalConfigKey": "defaultConfig",
+        "designResolution": {
+            "width": 1080,
+            "height": 1920
+        }
+    },
+    "script": {
+        "preserveSymlinks": true
+    },
+    "version": "1.0.0",
+    "$schema": "../temp/cocos.config.schema.json"
+}

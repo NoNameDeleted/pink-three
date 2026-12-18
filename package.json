@@ -1,0 +1,20 @@
+{
+    "name": "pink-three",
+    "type": "3d",
+    "version": "4.0.0",
+    "uuid": "59d84712-b8d1-4996-86fe-587a2201a98f",
+    "creator": {
+        "version": "4.0.0",
+        "dependencies": {}
+    },
+    "description": "Tree Collab — 3D Christmas tree with hanging pixel-art toys, ported to the PinK (Cocos) engine.",
+    "scripts": {
+        "glb-bounds": "node tools/glb-bounds.js",
+        "deploy": "bash deploy.sh",
+        "deploy:only": "bash deploy.sh --no-build"
+    },
+    "pink": {
+        "uuid": "ea1c2132-bb3b-47c4-b021-837ca8fff50a",
+        "version": "1.127.0"
+    }
+}

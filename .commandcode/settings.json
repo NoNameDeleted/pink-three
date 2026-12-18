@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Shell(python3 - <<'EOF' import json,glob,os # find library json for IMG_0839 uuid 831a1d44-61be-425f-bb9c-8d4886e84141 for p in glob.glob('library/**/831a1d44-61be-425f-bb9c-8d4886e84141@6c48a.json', recursive=True): print(p); print(open(p).read()) EOF)"
+    ],
+    "deny": [],
+    "defaultMode": "default"
+  }
+}

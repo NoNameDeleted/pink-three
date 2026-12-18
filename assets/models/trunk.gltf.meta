@@ -1,0 +1,89 @@
+{
+  "ver": "2.3.14",
+  "importer": "gltf",
+  "imported": true,
+  "uuid": "fc6b2052-6fc8-4778-adce-f73000ecb0da",
+  "files": [],
+  "subMetas": {
+    "a1cc5": {
+      "importer": "gltf-mesh",
+      "uuid": "fc6b2052-6fc8-4778-adce-f73000ecb0da@a1cc5",
+      "displayName": "",
+      "id": "a1cc5",
+      "name": "Trunk.mesh",
+      "userData": {
+        "gltfIndex": 0,
+        "triangleCount": 12
+      },
+      "ver": "1.1.1",
+      "imported": true,
+      "files": [
+        ".bin",
+        ".json"
+      ],
+      "subMetas": {}
+    },
+    "c0a67": {
+      "importer": "gltf-scene",
+      "uuid": "fc6b2052-6fc8-4778-adce-f73000ecb0da@c0a67",
+      "displayName": "",
+      "id": "c0a67",
+      "name": "trunk.prefab",
+      "userData": {
+        "gltfIndex": 0
+      },
+      "ver": "1.0.14",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    }
+  },
+  "userData": {
+    "imageMetas": [],
+    "legacyFbxImporter": false,
+    "allowMeshDataAccess": true,
+    "addVertexColor": false,
+    "generateLightmapUVNode": false,
+    "meshOptimizer": {
+      "enable": false,
+      "algorithm": "simplify",
+      "simplifyOptions": {
+        "targetRatio": 1,
+        "enableSmartLink": true,
+        "agressiveness": 7,
+        "maxIterationCount": 100
+      }
+    },
+    "lods": {
+      "enable": false,
+      "hasBuiltinLOD": false,
+      "options": [
+        {
+          "screenRatio": 0.25,
+          "faceCount": 1
+        },
+        {
+          "screenRatio": 0.125,
+          "faceCount": 0.25
+        },
+        {
+          "screenRatio": 0.01,
+          "faceCount": 0.1
+        }
+      ]
+    },
+    "assetFinder": {
+      "meshes": [
+        "fc6b2052-6fc8-4778-adce-f73000ecb0da@a1cc5"
+      ],
+      "skeletons": [],
+      "textures": [],
+      "materials": [],
+      "scenes": [
+        "fc6b2052-6fc8-4778-adce-f73000ecb0da@c0a67"
+      ]
+    }
+  }
+}

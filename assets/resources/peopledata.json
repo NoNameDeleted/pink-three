@@ -1,0 +1,102 @@
+[
+  {
+    "name": "person_01",
+    "autor": "",
+    "link": ""
+  },
+  {
+    "name": "person_02",
+    "autor": "",
+    "link": ""
+  },
+  {
+    "name": "person_03",
+    "autor": "",
+    "link": ""
+  },
+  {
+    "name": "person_04",
+    "autor": "",
+    "link": ""
+  },
+  {
+    "name": "person_05",
+    "autor": "",
+    "link": ""
+  },
+  {
+    "name": "person_06",
+    "autor": "",
+    "link": ""
+  },
+  {
+    "name": "person_07",
+    "autor": "",
+    "link": ""
+  },
+  {
+    "name": "person_08",
+    "autor": "",
+    "link": ""
+  },
+  {
+    "name": "person_09",
+    "autor": "",
+    "link": ""
+  },
+  {
+    "name": "person_10",
+    "autor": "",
+    "link": ""
+  },
+  {
+    "name": "person_11",
+    "autor": "",
+    "link": ""
+  },
+  {
+    "name": "person_12",
+    "autor": "",
+    "link": ""
+  },
+  {
+    "name": "person_13",
+    "autor": "ЙЦУКЕН",
+    "link": "https://t.me/Ytsukennn"
+  },
+  {
+    "name": "person_14",
+    "autor": "Пиксели Асио",
+    "link": "https://t.me/asio_pixel/229",
+    "front": "garland/teto/teto_front",
+    "back": "garland/teto/teto_back",
+    "sound": "garland/teto/Teto Sound Effect 1s",
+    "soundWord": "тето"
+  },
+  {
+    "name": "person_15",
+    "autor": "Narvelay",
+    "link": "https://t.me/narvelay",
+    "front": "garland/grinch/grinch_front",
+    "back": "garland/grinch/grinch_back"
+  },
+  {
+    "name": "person_16",
+    "autor": "Vzriv_Art",
+    "link": "https://t.me/vzriv_art/265",
+    "front": "garland/shark/shark_front",
+    "back": "garland/shark/shark_back"
+  },
+  {
+    "name": "person_17",
+    "autor": "🎄Cruz Studio",
+    "link": "https://t.me/cruzstudio/375",
+    "front": "garland/builder/builder_front",
+    "back": "garland/builder/builder_back"
+  },
+  {
+    "name": "person_18",
+    "autor": "",
+    "link": ""
+  }
+]

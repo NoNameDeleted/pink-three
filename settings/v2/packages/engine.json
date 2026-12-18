@@ -1,0 +1,32 @@
+{
+    "__version__": "1.0.12",
+    "modules": {
+        "globalConfigKey": "defaultConfig",
+        "configs": {
+            "defaultConfig": {
+                "name": "3D Tree",
+                "flags": {
+                    "LOAD_BULLET_MANUALLY": false,
+                    "LOAD_PHYSX_MANUALLY": false,
+                    "LOAD_BOX2D_MANUALLY": false,
+                    "LOAD_SPINE_MANUALLY": false
+                },
+                "includeModules": [
+                    "base",
+                    "gfx-webgl2",
+                    "animation",
+                    "3d",
+                    "2d",
+                    "ui",
+                    "graphics",
+                    "audio",
+                    "custom-pipeline"
+                ],
+                "noDeprecatedFeatures": {
+                    "value": true,
+                    "version": ""
+                }
+            }
+        }
+    }
+}
