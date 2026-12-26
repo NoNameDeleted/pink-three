@@ -13,15 +13,12 @@ import {
     resources,
     SpriteFrame,
     SpriteRenderer,
+    sys,
     Vec3,
 } from 'cc';
 import { PersonData, PersonRuntime, ToyData, ToyRuntime, ModelRuntime } from './ToySceneTypes';
 import {
     DEG,
-    LOW_QUALITY_FPS_THRESHOLD,
-    LOW_QUALITY_FPS_WARMUP,
-    LOW_QUALITY_FPS_WINDOW,
-    LOW_QUALITY_FPS_WINDOWS,
     MODEL_FRONT_ANGLE,
     MODEL_NAMES,
     SPRITE,
@@ -36,6 +33,7 @@ import { CameraFocusController } from './CameraFocusController';
 import { InputController } from './InputController';
 import { BackgroundController } from './BackgroundController';
 import { GroundController } from './GroundController';
+import { HitEffectController } from './HitEffectController';
 
 const { ccclass, property } = _decorator;
 
@@ -80,12 +78,8 @@ export class ToyScene extends Component {
     private swingDrive = 0;
     private elapsed = 0;
 
-    // Lightweight mode: no shader background/floor, no pendulum physics.
+    // Quality is selected once during scene load and remains fixed.
     private lowQuality = false;
-    private fpsWarmup = LOW_QUALITY_FPS_WARMUP;
-    private fpsWindowElapsed = 0;
-    private fpsWindowFrames = 0;
-    private fpsLowWindows = 0;
 
     private readonly pickGeometry = new PickGeometry();
     private readonly pickRay = new geometry.Ray();
@@ -97,6 +91,7 @@ export class ToyScene extends Component {
     private input: InputController;
     private background: BackgroundController;
     private ground: GroundController;
+    private hitEffect: HitEffectController;
 
     // Exposed for debugging in the browser: window.__toyScene.
     public debugToy(name: string): string | null {
@@ -107,7 +102,9 @@ export class ToyScene extends Component {
     protected onLoad(): void {
         this.resolveReferences();
 
-        this.lowQuality = false;
+        // Mobile devices start in lightweight mode; PCs and laptops use full
+        // quality.
+        this.lowQuality = sys.isMobile;
 
         this.background = new BackgroundController({
             getCamera: () => this.camera,
@@ -118,6 +115,12 @@ export class ToyScene extends Component {
 
         this.ground = new GroundController();
         this.ground.init(this.lowQuality);
+
+        this.hitEffect = new HitEffectController({
+            getCamera: () => this.camera,
+            applyVisibility: () => this.visibility.applyVisibility(),
+        });
+        this.hitEffect.load();
 
         this.authorCard = new AuthorCardController({
             card: this.card,
@@ -183,7 +186,6 @@ export class ToyScene extends Component {
     }
 
     protected update(dt: number): void {
-        this.monitorPerformance(dt);
         dt = Math.min(dt, 0.05);
         this.elapsed += dt;
         this.updateToys(dt);
@@ -194,50 +196,7 @@ export class ToyScene extends Component {
         this.visibility.updateFocusOcclusion();
         this.authorCard.updateConfetti(dt);
         this.sound.update(dt);
-    }
-
-    // Drop into the lightweight mode when the average frame rate stays below
-    // the threshold for a couple of windows. `rawDt` is the unclamped frame
-    // time so a slow device is not hidden by the clamp below.
-    private monitorPerformance(rawDt: number): void {
-        if (this.lowQuality) return;
-        if (!(rawDt > 0) || rawDt > 0.25) return;
-        if (this.fpsWarmup > 0) {
-            this.fpsWarmup -= rawDt;
-            return;
-        }
-        this.fpsWindowElapsed += rawDt;
-        this.fpsWindowFrames += 1;
-        if (this.fpsWindowElapsed < LOW_QUALITY_FPS_WINDOW) return;
-
-        const fps = this.fpsWindowFrames / this.fpsWindowElapsed;
-        this.fpsWindowElapsed = 0;
-        this.fpsWindowFrames = 0;
-        if (fps < LOW_QUALITY_FPS_THRESHOLD) {
-            this.fpsLowWindows += 1;
-            if (this.fpsLowWindows >= LOW_QUALITY_FPS_WINDOWS) this.degradeToLowQuality();
-        } else {
-            this.fpsLowWindows = 0;
-        }
-    }
-
-    private degradeToLowQuality(): void {
-        if (this.lowQuality) return;
-        this.lowQuality = true;
-        this.background.setLowQuality(true);
-        this.ground.setLowQuality(true);
-
-        Quat.identity(_tmpQuat);
-        for (const toy of this.toys) {
-            toy.swingTheta = 0;
-            toy.swingOmega = 0;
-            toy.swing.setRotation(_tmpQuat);
-        }
-        for (const model of this.models) {
-            model.swingTheta = 0;
-            model.swingOmega = 0;
-            model.swing.setRotation(_tmpQuat);
-        }
+        this.hitEffect.update(dt);
     }
 
     protected onEnable(): void {
@@ -466,6 +425,7 @@ export class ToyScene extends Component {
                 showingBack: null,
                 data: null,
                 hiddenByFocus: false,
+                broken: false,
                 faceAngle: Math.atan2(-wp.x, -wp.z),
             };
             this.people.push(entry);
@@ -500,6 +460,7 @@ export class ToyScene extends Component {
         if (!this.camera || !this.people.length) return;
         const camPos = this.camera.node.worldPosition;
         for (const person of this.people) {
+            if (person.broken) continue;
             if (!person.sprite || !person.front || !person.back) continue;
             person.node.getWorldPosition(_tmpVecA);
             Vec3.subtract(_tmpVecB, camPos, _tmpVecA);
@@ -672,6 +633,13 @@ export class ToyScene extends Component {
         }
 
         if (bestPerson) {
+            const hit = this.hitEffect.tryHit(bestPerson, screen, camera, this.pickGeometry);
+            if (hit === 'hit') {
+                // The doll shattered: play the effect without focusing the
+                // camera or author card on a temporarily missing figure.
+                return;
+            }
+            if (hit === 'miss') this.hitEffect.sway(bestPerson);
             this.authorCard.showPersonCard(bestPerson);
             this.sound.playPersonSound(bestPerson);
             if (this.cameraFocus.getFocusedPerson() !== bestPerson) {

@@ -8,16 +8,23 @@ import {
     MeshRenderer,
     Node,
     resources,
+    screen,
+    SpriteFrame,
+    SpriteRenderer,
     utils,
     Vec4,
 } from 'cc';
 
 const EFFECT_PATH = 'background/oil-paint';
+const SIMPLE_EFFECT_PATH = 'background/simple-background';
+const BAKED_PATH = 'background/patriotic-snowflake-star-vector-seamless-pattern-design_968523-8085/spriteFrame';
 const BACKGROUND_LAYER = 1 << 21;
+const BACKGROUND_VIEWPORT_HEIGHT = 20;
+const LOW_QUALITY_PARALLAX = 0.3;
 const TORUS_BASE = 0.75;
 
 function lowQualityFill(): Color {
-    return new Color(209, 209, 209, 255);
+    return new Color(8, 16, 28, 255);
 }
 
 interface BlobBase {
@@ -116,6 +123,9 @@ export class BackgroundController {
     private lastYaw = 0;
     private lastPitch = 0;
     private lowQuality = false;
+    private simpleMaterial: Material | null = null;
+    private simpleAspect = 1;
+    private simpleSpriteFrame: SpriteFrame | null = null;
 
     constructor(private readonly host: BackgroundHost) {}
 
@@ -144,7 +154,10 @@ export class BackgroundController {
         cameraNode.parent = scene;
         this.cameraNode = cameraNode;
 
-        if (lowQuality) return;
+        if (lowQuality) {
+            this.initSimpleBackground();
+            return;
+        }
 
         resources.load(EFFECT_PATH, EffectAsset, (err, effect) => {
             if (err || !effect) {
@@ -188,26 +201,82 @@ export class BackgroundController {
         });
     }
 
-    setLowQuality(enabled: boolean): void {
-        if (enabled === this.lowQuality) return;
-        this.lowQuality = enabled;
-        if (!enabled) return;
+    private initSimpleBackground(): void {
+        const scene = director.getScene();
+        if (!scene) return;
+
+        resources.load(SIMPLE_EFFECT_PATH, EffectAsset, (err, effect) => {
+            if (err || !effect) {
+                console.warn('[Background] failed to load simple effect', err);
+                return;
+            }
+            if (!scene.isValid || !this.lowQuality) return;
+
+            resources.load(BAKED_PATH, SpriteFrame, (err, spriteFrame) => {
+                if (err || !spriteFrame) {
+                    console.warn('[Background] failed to load baked scene', err);
+                    return;
+                }
+                if (!scene.isValid || !this.lowQuality) return;
+
+                const material = new Material();
+                material.initialize({ effectAsset: effect });
+                material.setProperty('offsetX', 0);
+                material.setProperty('offsetY', 0);
+                const quadNode = new Node('SimpleBackground');
+                quadNode.layer = BACKGROUND_LAYER;
+                const renderer = quadNode.addComponent(SpriteRenderer);
+                renderer.spriteFrame = spriteFrame;
+                renderer.setMaterial(material, 0);
+
+                quadNode.setPosition(0, 0, 0);
+                quadNode.parent = scene;
+                this.quadNode = quadNode;
+                this.simpleMaterial = material;
+                this.simpleSpriteFrame = spriteFrame;
+                this.layoutSimpleBackground(true);
+            });
+        });
+    }
+
+    private layoutSimpleBackground(force = false): void {
+        const frame = this.simpleSpriteFrame;
+        if (!this.quadNode || !frame) return;
+
+        const windowSize = screen.windowSize;
+        const aspect = windowSize.height > 0 && windowSize.width > 0
+            ? windowSize.width / windowSize.height
+            : 540 / 960;
+        if (!force && aspect === this.simpleAspect) return;
+
+        const viewportHeight = BACKGROUND_VIEWPORT_HEIGHT;
+        const viewportWidth = viewportHeight * aspect;
+        const scaleY = viewportHeight / (frame.rect.height / 100);
+        const scaleX = viewportWidth / (frame.rect.width / 100);
+        this.simpleAspect = aspect;
+        this.quadNode.setScale(scaleX, scaleY, 1);
+        this.updateSimpleBackground(this.lastYaw, this.lastPitch);
+    }
+
+    private updateSimpleBackground(yaw: number, pitch: number): void {
+        if (!this.simpleMaterial) return;
+        // Keep the quad facing the camera. UV pan simulates orbiting around
+        // the tree's vertical axis without tilting the baked horizon.
+        this.simpleMaterial.setProperty('offsetX', -yaw * LOW_QUALITY_PARALLAX / this.simpleAspect);
+        this.simpleMaterial.setProperty('offsetY', pitch * LOW_QUALITY_PARALLAX);
+    }
+
+    private cleanupSimpleBackground(): void {
         this.quadNode?.destroy();
         this.quadNode = null;
-        this.mesh?.destroy();
-        this.mesh = null;
-        this.material?.destroy();
-        this.material = null;
-        this.baseAzimuth = null;
-        this.baseElevation = 0;
-        this.lastYaw = 0;
-        this.lastPitch = 0;
-        const camera = this.cameraNode?.getComponent(Camera);
-        if (camera) camera.clearColor = lowQualityFill();
+        this.simpleMaterial?.destroy();
+        this.simpleMaterial = null;
+        this.simpleSpriteFrame = null;
     }
 
     update(): void {
-        if (this.lowQuality || !this.material) return;
+        if (this.lowQuality ? !this.quadNode : !this.material) return;
+        if (this.lowQuality) this.layoutSimpleBackground();
         const azimuth = this.host.getOrbitAzimuth();
         const elevation = this.host.getOrbitElevation();
         if (this.baseAzimuth === null) {
@@ -219,11 +288,16 @@ export class BackgroundController {
         if (yaw === this.lastYaw && pitch === this.lastPitch) return;
         this.lastYaw = yaw;
         this.lastPitch = pitch;
+        if (this.lowQuality) {
+            this.updateSimpleBackground(yaw, pitch);
+            return;
+        }
         this.material.setProperty('yaw', yaw);
         this.material.setProperty('pitch', pitch);
     }
 
     dispose(): void {
+        this.cleanupSimpleBackground();
         this.quadNode?.destroy();
         this.cameraNode?.destroy();
         this.mesh?.destroy();

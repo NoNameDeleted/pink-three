@@ -35,6 +35,11 @@
     "script": {
         "preserveSymlinks": true
     },
+    "builder": {
+        "common": {
+            "startScene": "5f3e4bfb-a9f3-42e7-841d-805f1ec10123"
+        }
+    },
     "version": "1.0.0",
     "$schema": "../temp/cocos.config.schema.json"
 }

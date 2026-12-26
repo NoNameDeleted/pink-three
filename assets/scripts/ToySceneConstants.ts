@@ -66,9 +66,47 @@ export const MODEL_AUTHOR: Record<string, { autor: string; link: string }> = {
 // the focus is released.
 export const FOCUS_ORBIT_EXIT_ANGLE = 65 * DEG;
 
-// Adaptive quality: phones start in the lightweight mode, other devices drop
-// into it when the average frame rate stays below this threshold.
-export const LOW_QUALITY_FPS_THRESHOLD = 30;
-export const LOW_QUALITY_FPS_WINDOW = 1.0;
-export const LOW_QUALITY_FPS_WINDOWS = 2;
-export const LOW_QUALITY_FPS_WARMUP = 2.0;
+// White target circles on the front of the wooden-target paper doll. Positions
+// are in raw pixels of the 32x64 front texture, origin top-left; radii include
+// a few pixels of slack so the small circles are easy to tap.
+export interface TargetCircle {
+    x: number;
+    y: number;
+    r: number;
+}
+
+export const HIT_TARGETS: Record<string, TargetCircle[]> = {
+    'garland/tf/tf_front': [
+        { x: 17, y: 9, r: 4.2 },   // head
+        { x: 17, y: 24, r: 5.2 },  // torso
+    ],
+};
+// "HIT!" sticker rising straight up from a target circle and receding slightly
+// away from the camera, shifting from yellow to red over its lifetime.
+export const HIT_POP_DURATION = 2.4;
+export const HIT_POP_MIN_HEIGHT = 56;
+export const HIT_POP_MAX_HEIGHT = 220;
+export const HIT_POP_HEIGHT_RATIO = 0.42; // of the person's on-screen height
+export const HIT_POP_TRAVEL_RATIO = 1.1;  // of the person's on-screen height
+export const HIT_POP_MIN_TRAVEL = 120;
+export const HIT_POP_END_SCALE = 0.72;    // recedes slightly into the distance
+export const HIT_POP_COLOR_START = [255, 216, 61];   // yellow
+export const HIT_POP_COLOR_END = [232, 52, 42];      // red
+export const HIT_POP_FADE_START = 0.78;
+
+// Wooden doll destruction and restoration after a target hit.
+export const HIT_BREAK_RESTORE_TIME = 3.5;
+export const HIT_SPLINTER_COUNT = 28;
+export const HIT_SPLINTER_COLORS: Array<[number, number, number]> = [
+    [190, 163, 130],
+    [148, 116, 84],
+    [112, 84, 60],
+    [214, 190, 155],
+];
+// Forward/back wobble when the doll is tapped outside the circles.
+// HIT_SWAY_AMPLITUDE is the starting tilt in degrees — change this to make
+// the wobble stronger or weaker (e.g. 5 for subtle, 15 for exaggerated).
+export const HIT_SWAY_AMPLITUDE = 10;
+export const HIT_SWAY_DECAY = 2.2;
+export const HIT_SWAY_OMEGA = 12;
+export const HIT_SWAY_DURATION = 1.3;

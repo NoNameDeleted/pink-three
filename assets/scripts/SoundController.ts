@@ -51,7 +51,8 @@ export class SoundController {
     private soundOffIcon: SpriteFrame | null = null;
     private soundEnabled = false;
     private audioSource: AudioSource | null = null;
-    private personSounds = new Map<string, AudioClip>();
+    private personSounds = new Map<string, AudioClip[]>();
+    private lastSoundIndex = new Map<string, number>();
 
     private soundPulseElapsed = 0;
     private soundPulseActive = false;
@@ -151,34 +152,61 @@ export class SoundController {
 
     loadPersonSounds(peopleData: Map<string, PersonData>): void {
         for (const entry of peopleData.values()) {
-            const path = entry.sound;
-            if (!path) continue;
-            resources.load(path, AudioClip, (err, clip) => {
-                if (err || !clip) {
-                    console.warn(`[ToyScene] failed to load sound ${path}`, err);
-                    return;
-                }
-                this.personSounds.set(entry.name, clip);
-            });
+            const paths: string[] = [];
+            if (entry.sounds && entry.sounds.length > 0) {
+                paths.push(...entry.sounds);
+            } else if (entry.sound) {
+                paths.push(entry.sound);
+            }
+            if (paths.length === 0) continue;
+            const clips: AudioClip[] = [];
+            let loaded = 0;
+            for (const path of paths) {
+                resources.load(path, AudioClip, (err, clip) => {
+                    if (err || !clip) {
+                        console.warn(`[ToyScene] failed to load sound ${path}`, err);
+                    } else {
+                        clips.push(clip);
+                    }
+                    loaded++;
+                    if (loaded === paths.length) {
+                        this.personSounds.set(entry.name, clips);
+                    }
+                });
+            }
         }
     }
 
     playPersonSound(person: PersonRuntime): void {
         const name = person.node.name;
         const data = person.data;
-        if (!data || !data.sound) return;
-        const clip = this.personSounds.get(name);
+        if (!data) return;
+        const clips = this.personSounds.get(name);
+        if (!clips || clips.length === 0) return;
+        let clip: AudioClip;
+        if (clips.length === 1) {
+            clip = clips[0];
+        } else {
+            const last = this.lastSoundIndex.get(name);
+            const count = clips.length;
+            let index = Math.floor(Math.random() * count);
+            if (last !== undefined) {
+                // Pick a random index different from the last one played.
+                index = (last + 1 + Math.floor(Math.random() * (count - 1))) % count;
+            }
+            this.lastSoundIndex.set(name, index);
+            clip = clips[index];
+        }
         if (!this.soundEnabled) {
             this.pulseSoundButton();
             const word = data.soundWord;
             if (word) {
-                const duration = clip && clip.getDuration() > 0 ? clip.getDuration() : SOUND_WORD_DURATION;
+                const duration = clip.getDuration() > 0 ? clip.getDuration() : SOUND_WORD_DURATION;
                 this.spawnSoundWord(word, duration);
             }
             return;
         }
         if (!this.audioSource) return;
-        if (!clip) return;
         this.audioSource.playOneShot(clip, 1);
     }
 

@@ -9,7 +9,8 @@ import {
     utils,
 } from 'cc';
 
-const EFFECT_PATH = 'ground/painted-floor';
+const HIGH_EFFECT_PATH = 'ground/painted-floor';
+const LOW_EFFECT_PATH = 'ground/simple-floor';
 const DEFAULT_LAYER = 1 << 30;
 const FLOOR_HALF_SIZE = 1800;
 
@@ -21,24 +22,27 @@ export class GroundController {
 
     init(lowQuality = false): void {
         this.lowQuality = lowQuality;
-        if (lowQuality) return;
         const scene = director.getScene();
         if (!scene) return;
 
-        resources.load(EFFECT_PATH, EffectAsset, (err, effect) => {
+        const effectPath = lowQuality ? LOW_EFFECT_PATH : HIGH_EFFECT_PATH;
+        resources.load(effectPath, EffectAsset, (err, effect) => {
             if (err || !effect) {
-                console.warn('[Ground] failed to load effect', err);
+                console.warn(`[Ground] failed to load effect ${effectPath}`, err);
                 return;
             }
-            if (!scene.isValid || this.lowQuality) return;
+            if (!scene.isValid || this.lowQuality !== lowQuality) return;
+            this.destroyFloor();
 
             const material = new Material();
             material.initialize({ effectAsset: effect });
-            const reducedMotion = typeof window !== 'undefined'
-                && typeof window.matchMedia === 'function'
-                && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            material.setProperty('speed', reducedMotion ? 0 : 1);
-            material.setProperty('seed', Math.random());
+            if (!lowQuality) {
+                const reducedMotion = typeof window !== 'undefined'
+                    && typeof window.matchMedia === 'function'
+                    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                material.setProperty('speed', reducedMotion ? 0 : 1);
+                material.setProperty('seed', Math.random());
+            }
             this.material = material;
 
             const size = FLOOR_HALF_SIZE;
@@ -53,7 +57,7 @@ export class GroundController {
             });
             this.mesh = mesh;
 
-            const node = new Node('PaintedFloor');
+            const node = new Node(lowQuality ? 'SimpleFloor' : 'PaintedFloor');
             node.layer = DEFAULT_LAYER;
             const renderer = node.addComponent(MeshRenderer);
             renderer.mesh = mesh;
@@ -64,19 +68,11 @@ export class GroundController {
         });
     }
 
-    setLowQuality(enabled: boolean): void {
-        if (enabled === this.lowQuality) return;
-        this.lowQuality = enabled;
-        if (!enabled) return;
-        this.node?.destroy();
-        this.mesh?.destroy();
-        this.material?.destroy();
-        this.node = null;
-        this.mesh = null;
-        this.material = null;
+    dispose(): void {
+        this.destroyFloor();
     }
 
-    dispose(): void {
+    private destroyFloor(): void {
         this.node?.destroy();
         this.mesh?.destroy();
         this.material?.destroy();

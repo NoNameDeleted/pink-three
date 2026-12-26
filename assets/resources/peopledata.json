@@ -1,48 +1,67 @@
 [
   {
     "name": "person_01",
-    "autor": "",
-    "link": ""
+    "autor": "Кубики безумия",
+    "link": "https://t.me/bugaga_super_pixel/836"
   },
   {
     "name": "person_02",
-    "autor": "",
-    "link": ""
+    "autor": "Пиксели Асио",
+    "link": "https://t.me/asio_pixel/230",
+    "front": "garland/jack/jack_front",
+    "back": "garland/jack/jack_back"
   },
   {
     "name": "person_03",
-    "autor": "",
-    "link": ""
+    "autor": "wmgcat",
+    "link": "https://t.me/wmgcat/511",
+    "front": "garland/magik/magik_front",
+    "back": "garland/magik/magik_back"
   },
   {
     "name": "person_04",
-    "autor": "",
-    "link": ""
+    "autor": "Zurc",
+    "link": "https://t.me/cruzstudio/381",
+    "front": "garland/tf/tf_front",
+    "back": "garland/tf/tf_back"
   },
   {
     "name": "person_05",
-    "autor": "",
-    "link": ""
+    "autor": "Ares45672_arts",
+    "link": "https://t.me/ares45672_arts/173",
+    "front": "garland/doom/doom_front",
+    "back": "garland/doom/doom_back"
   },
   {
     "name": "person_06",
-    "autor": "",
-    "link": ""
+    "autor": "MsGretowski",
+    "link": "https://t.me/MsGretovski"
   },
   {
     "name": "person_07",
-    "autor": "",
-    "link": ""
+    "autor": "IViT_production",
+    "link": "https://t.me/IViT_production/369",
+    "front": "garland/woman/woman_front",
+    "back": "garland/woman/woman_back"
   },
   {
     "name": "person_08",
-    "autor": "",
-    "link": ""
-  },
+    "autor": "Берлога Игростроя",
+    "link": "https://t.me/BERLIGRO/144",
+    "front": "garland/bear/bear_front",
+    "back": "garland/bear/bear_back",
+    "sounds": [
+        "garland/bear/sound_1",
+        "garland/bear/sound_2",
+        "garland/bear/sound_3",
+        "garland/bear/sound_4"
+    ],
+    "soundWord": "рррр"
+},
   {
     "name": "person_09",
-    "autor": "",
-    "link": ""
+    "autor": "Хижина ситхума🍋",
+    "link": "https://t.me/sithuminhouse/146"
   },
   {
     "name": "person_10",
@@ -96,7 +115,7 @@
   },
   {
     "name": "person_18",
-    "autor": "",
-    "link": ""
+    "autor": "Пиксели Асио",
+    "link": "https://t.me/asio_pixel/230"
   }
 ]

@@ -1,0 +1,74 @@
+CCEffect %{
+  techniques:
+  - name: default
+    passes:
+    - vert: simplefloor-vs:vert
+      frag: simplefloor-fs:frag
+      depthStencilState:
+        depthTest: true
+        depthWrite: false
+      blendState:
+        targets:
+        - blend: true
+          blendSrc: src_alpha
+          blendDst: one_minus_src_alpha
+          blendSrcAlpha: src_alpha
+          blendDstAlpha: one_minus_src_alpha
+      rasterizerState:
+        cullMode: none
+}%
+
+CCProgram simplefloor-vs %{
+  precision highp float;
+
+  #include <builtin/uniforms/cc-global>
+
+  in vec3 a_position;
+  out vec2 v_xz;
+
+  vec4 vert () {
+    v_xz = a_position.xz;
+    return cc_matViewProj * vec4(a_position, 1.0);
+  }
+}%
+
+CCProgram simplefloor-fs %{
+  precision highp float;
+
+  in vec2 v_xz;
+
+  // Static low-quality floor with a red center glow, people ring and a hard
+  // outer edge, without domain-warped noise, brush strokes, animation or
+  // sparkles.
+  vec4 frag () {
+    float r = length(v_xz);
+
+    vec3 deep = vec3(0.176471, 0.243137, 0.313725); // #2d3e50
+    vec3 cool = vec3(0.176471, 0.243137, 0.313725);
+    vec3 warmGlow = vec3(0.705882, 0.121569, 0.168627); // #b41f2b
+    vec3 ringColor = vec3(0.240, 0.245, 0.355);
+
+    vec3 col = mix(deep, cool, 0.40);
+
+    // Red pool of light around the tree.
+    float glow = max(0.0, 1.0 - r / 640.0);
+    glow *= glow;
+    col = mix(col, warmGlow, glow * 0.55);
+
+    // Faint bluish ring where the paper people stand (radius ~248).
+    float ringD = abs(r - 248.0) / 34.0;
+    float ring = max(0.0, 1.0 - ringD);
+    ring = ring * ring * (3.0 - 2.0 * ring);
+    col = mix(col, ringColor, ring * 0.725 * 0.36);
+
+    // Dark contact shadow directly under the trunk.
+    float shadow = max(0.0, 1.0 - r / 155.0);
+    shadow *= shadow;
+    col *= 1.0 - shadow * 0.52;
+
+    // Keep the floor opaque up to its outer radius, then cut it off cleanly.
+    float alpha = 1.0 - step(1720.0, r);
+
+    return vec4(clamp(col, 0.0, 1.0), alpha);
+  }
+}%

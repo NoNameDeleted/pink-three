@@ -63,6 +63,9 @@ export interface PersonData {
     back?: string;
     // Optional click sound resource path (without extension).
     sound?: string;
+    // Optional list of click sound resource paths (without extension). When set,
+    // a random sound is played on click, never repeating the same one twice in a row.
+    sounds?: string[];
     // Optional word flying out of the muted sound button for this person.
     soundWord?: string;
 }
@@ -77,6 +80,8 @@ export interface PersonRuntime {
     data: PersonData | null;
     // Hidden dynamically while blocking the line of sight to the focused subject.
     hiddenByFocus: boolean;
+    // True while the breakable target doll is shattered and waiting to restore.
+    broken: boolean;
     // Camera azimuth that looks the person in the face (radians). People are
     // turned to face the tree, so this is the inward radial direction.
     faceAngle: number;

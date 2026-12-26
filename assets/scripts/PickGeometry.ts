@@ -1,4 +1,4 @@
-import { Camera, geometry, Node, SpriteRenderer, Vec3 } from 'cc';
+import { Camera, geometry, math, Node, SpriteRenderer, Vec3 } from 'cc';
 import { ModelRuntime, PersonRuntime, ToyRuntime } from './ToySceneTypes';
 import { spriteQuadWorld } from './ToySceneMath';
 
@@ -79,6 +79,39 @@ export class PickGeometry {
             if (hasPos && hasNeg) return false;
         }
         return true;
+    }
+
+    // Map a screen point onto the last projected sprite quad. Returns UV in
+    // texture space with (0, 0) at the top-left corner, (1, 1) at bottom-right.
+    // The affine inverse is accurate enough for a small, mostly frontal quad.
+    screenToSpriteUv(x: number, y: number, out: math.Vec2): boolean {
+        const q0 = this.screenQuad[0]; // bottom-left
+        const q1 = this.screenQuad[1]; // bottom-right
+        const q3 = this.screenQuad[3]; // top-left
+        const ex = q1.x - q0.x;
+        const ey = q1.y - q0.y;
+        const fx = q3.x - q0.x;
+        const fy = q3.y - q0.y;
+        const det = ex * fy - ey * fx;
+        if (Math.abs(det) < 1e-6) return false;
+        const dx = x - q0.x;
+        const dy = y - q0.y;
+        const u = (dx * fy - dy * fx) / det;
+        const t = (ex * dy - ey * dx) / det;
+        out.set(u, 1 - t);
+        return true;
+    }
+
+    // Inverse of screenToSpriteUv: top-left-origin UV to screen coordinates.
+    spriteUvToScreen(u: number, v: number, out: math.Vec2): void {
+        const q0 = this.screenQuad[0];
+        const q1 = this.screenQuad[1];
+        const q3 = this.screenQuad[3];
+        const t = 1 - v;
+        out.set(
+            q0.x + (q1.x - q0.x) * u + (q3.x - q0.x) * t,
+            q0.y + (q1.y - q0.y) * u + (q3.y - q0.y) * t,
+        );
     }
 
     // Distance to the toy's sprite plane along the click ray. 0 means the ray

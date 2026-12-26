@@ -261,7 +261,7 @@ export class VisibilityController {
         for (const toy of this.host.toys) toy.pivot.active = this.treeVisible;
         for (const model of this.host.models) model.pivot.active = this.treeVisible;
         for (const person of this.host.people) {
-            person.node.active = this.peopleVisible && !person.hiddenByFocus;
+            person.node.active = this.peopleVisible && !person.hiddenByFocus && !person.broken;
         }
         this.updateToggleButtons();
         if (this.host.getFocusPoint()) this.updateFocusOcclusion();
@@ -281,7 +281,7 @@ export class VisibilityController {
             for (const person of this.host.people) {
                 if (!person.hiddenByFocus) continue;
                 person.hiddenByFocus = false;
-                person.node.active = this.peopleVisible;
+                person.node.active = this.peopleVisible && !person.broken;
             }
             return;
         }
@@ -306,7 +306,7 @@ export class VisibilityController {
             }
             if (person.hiddenByFocus === hide) continue;
             person.hiddenByFocus = hide;
-            person.node.active = this.peopleVisible && !hide;
+            person.node.active = this.peopleVisible && !hide && !person.broken;
         }
     }
 
@@ -347,6 +347,8 @@ export class VisibilityController {
         }
         const focusedModel = this.host.getFocusedModel();
         if (focusedModel) {
+            this.occModelMin.set(Infinity, Infinity, Infinity);
+            this.occModelMax.set(-Infinity, -Infinity, -Infinity);
             if (modelWorldBounds(focusedModel.meshes, this.occModelMin, this.occModelMax)) {
                 const mx = (this.occModelMin.x + this.occModelMax.x) * 0.5;
                 const my = (this.occModelMin.y + this.occModelMax.y) * 0.5;
