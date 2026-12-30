@@ -14,13 +14,11 @@
                 "includeModules": [
                     "base",
                     "gfx-webgl2",
-                    "animation",
                     "3d",
                     "2d",
                     "ui",
                     "graphics",
-                    "audio",
-                    "custom-pipeline"
+                    "audio"
                 ],
                 "noDeprecatedFeatures": {
                     "value": true,

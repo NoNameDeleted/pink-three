@@ -68,6 +68,13 @@ export interface PersonData {
     sounds?: string[];
     // Optional word flying out of the muted sound button for this person.
     soundWord?: string;
+    // Optional focus track resource path (without extension). Loops while this
+    // person is focused and sound is enabled.
+    music?: string;
+    // Tempo (beats per minute) and offset of the first beat in seconds, used to
+    // drive the paper doll's dance animation.
+    musicBpm?: number;
+    musicOffset?: number;
 }
 
 export interface PersonRuntime {
@@ -76,6 +83,7 @@ export interface PersonRuntime {
     front: SpriteFrame | null;
     back: SpriteFrame | null;
     baseScale: Vec3;
+    baseEuler: Vec3;
     showingBack: boolean | null;
     data: PersonData | null;
     // Hidden dynamically while blocking the line of sight to the focused subject.

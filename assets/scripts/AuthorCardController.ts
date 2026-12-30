@@ -211,8 +211,18 @@ export class AuthorCardController {
         sys.openURL(url);
     }
 
+    // The WebApp SDK is ~27 KB fetched from telegram.org. It only makes sense
+    // inside Telegram's WebView, so plain browsers skip the request entirely.
+    private isTelegramClient(): boolean {
+        if (typeof window === 'undefined') return false;
+        if (/tgWebApp/i.test(window.location.href)) return true;
+        if (/Telegram/i.test(navigator.userAgent)) return true;
+        return /t\.me|telegram/i.test(document.referrer || '');
+    }
+
     initTelegram(): void {
         if (typeof document === 'undefined') return;
+        if (!this.isTelegramClient()) return;
 
         const onReady = (): void => {
             const tg = this.telegramWebApp();

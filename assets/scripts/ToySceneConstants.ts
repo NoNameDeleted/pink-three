@@ -40,12 +40,38 @@ export const SOUND_WORD_AMPLITUDE = 0.035;
 // portrait; tying it to height keeps it consistent on both.
 export const TOGGLE_BAR_HEIGHT_RATIO = 0.07;
 export const TOGGLE_BAR_MARGIN = 24;
+// Paper-doll dance to its focus track: a quick vertical squash on each beat
+// and a slight left-right turn over two beats.
+export const DANCE_SQUASH_Y = 0.2;
+export const DANCE_SQUASH_X = 0.1;
+export const DANCE_YAW_DEG = 20;
+export const DANCE_DEFAULT_BPM = 190;
+export const DANCE_DEFAULT_BEAT_OFFSET = 0.25;
 // Cosine threshold for switching the tree while a person is focused: hide it
 // on the face side (where it would block the camera), show it from behind.
 export const PERSON_FOCUS_TREE_FRONT_DOT = 0.12;
+// Hysteresis for hiding people that block the focused subject: a person has to
+// stay occluded this long before hiding, and stay clear this long before
+// showing again, so borderline overlaps do not flicker frame to frame.
+export const FOCUS_OCCLUSION_HIDE_DELAY = 0.08;
+export const FOCUS_OCCLUSION_SHOW_DELAY = 0.16;
 
-// Hanging 3D ornaments that live as prefab instances inside `tree_group`.
+// Hanging 3D ornaments. Their prefabs live in the resources bundle and are
+// instantiated after the first frame (see ToyScene.loadModels) instead of
+// being prefab instances in the scene, so they do not delay the initial load.
 export const MODEL_NAMES = ['Necoark', 'fonar', 'bells'] as const;
+export const MODEL_RESOURCES: Record<string, string> = {
+    Necoark: 'models/Nekoarc/Nekoarc',
+    fonar: 'models/fonar/fonar',
+    bells: 'models/bells/bells',
+};
+// Placement copied from the scene overrides that used to hold these prefab
+// instances.
+export const MODEL_PLACEMENT: Record<string, { position: [number, number, number]; scale: number }> = {
+    Necoark: { position: [192, 21, -4], scale: 50 },
+    fonar: { position: [3, -6, -181], scale: 70 },
+    bells: { position: [-112.274, -33.052, 2], scale: 110 },
+};
 // Front-facing camera azimuth per model (degrees), copied from the three.js
 // port where it was checked visually.
 export const MODEL_FRONT_ANGLE: Record<string, number> = {
@@ -65,6 +91,9 @@ export const MODEL_AUTHOR: Record<string, { autor: string; link: string }> = {
 // While focused, the user can orbit around the subject within this range before
 // the focus is released.
 export const FOCUS_ORBIT_EXIT_ANGLE = 65 * DEG;
+// When the camera is closer than the overview distance, dragging rotates
+// proportionally slower, down to this factor, so close-ups stay controllable.
+export const ORBIT_MIN_DISTANCE_SPEED_FACTOR = 0.25;
 
 // White target circles on the front of the wooden-target paper doll. Positions
 // are in raw pixels of the 32x64 front texture, origin top-left; radii include

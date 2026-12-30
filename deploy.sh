@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build pink-three (optional) and publish build/web-mobile to Yandex Object
-# Storage bucket pink-tree using the yc CLI.
+# Storage bucket pink-tree using the aws CLI.
 set -euo pipefail
 
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -8,6 +8,7 @@ BUCKET="${BUCKET:-pink-tree}"
 PLATFORM="${PLATFORM:-web-mobile}"
 BUILD_DIR="${BUILD_DIR:-$HERE/build/$PLATFORM}"
 SITE_URL="${SITE_URL:-https://pink-tree.website.yandexcloud.net/}"
+S3_ENDPOINT="${S3_ENDPOINT:-https://storage.yandexcloud.net}"
 
 usage() {
   cat <<EOF
@@ -38,8 +39,8 @@ exec > >(tee "$LOG") 2>&1
 
 echo "==> pink-tree deploy: $(date '+%Y-%m-%d %H:%M:%S')"
 
-if ! command -v yc >/dev/null 2>&1; then
-  echo "yc CLI not found in PATH" >&2
+if ! command -v aws >/dev/null 2>&1; then
+  echo "aws CLI not found in PATH" >&2
   exit 1
 fi
 
@@ -55,22 +56,98 @@ fi
 
 echo "==> Uploading $BUILD_DIR -> s3://$BUCKET/"
 if (( DRY_RUN )); then
-  yc storage s3 cp "$BUILD_DIR" "s3://$BUCKET" --recursive \
+  aws --endpoint-url "$S3_ENDPOINT" s3 cp "$BUILD_DIR" "s3://$BUCKET" --recursive \
     --cache-control no-cache --dryrun
 else
-  yc storage s3 cp "$BUILD_DIR" "s3://$BUCKET" --recursive \
+  aws --endpoint-url "$S3_ENDPOINT" s3 cp "$BUILD_DIR" "s3://$BUCKET" --recursive \
     --cache-control no-cache --only-show-errors
 fi
 
+echo "==> Pre-compressing text assets (storage gzips at level 1 only)"
+python3 - "$BUILD_DIR" "$BUCKET" "$S3_ENDPOINT" "$DRY_RUN" <<'PY'
+import gzip
+import os
+import shutil
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+build_dir, bucket, endpoint, dry_run = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] == "1"
+
+# Text assets get re-uploaded already gzipped at level 9 with an explicit
+# Content-Encoding header: the bucket's own gzip is level 1 (max speed) and
+# leaves ~15% on cc.js and the JSON bundles. Keys stay the same.
+TEXT = {
+    ".js": "application/javascript",
+    ".json": "application/json",
+    ".css": "text/css",
+    ".html": "text/html",
+    ".ttf": "font/ttf",
+    ".svg": "image/svg+xml",
+    ".txt": "text/plain",
+    ".xml": "application/xml",
+}
+
+stage = os.path.join(build_dir, "..", ".gzip-stage")
+shutil.rmtree(stage, ignore_errors=True)
+jobs = []
+for root, _, files in os.walk(build_dir):
+    for name in files:
+        ext = os.path.splitext(name)[1].lower()
+        if ext not in TEXT:
+            continue
+        src = os.path.join(root, name)
+        with open(src, "rb") as fh:
+            data = fh.read()
+        comp = gzip.compress(data, 9)
+        if len(comp) >= len(data):
+            continue
+        rel = os.path.relpath(src, build_dir).replace(os.sep, "/")
+        out = os.path.join(stage, rel)
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        with open(out, "wb") as fh:
+            fh.write(comp)
+        jobs.append((out, rel, TEXT[ext], len(data), len(comp)))
+
+raw_total = sum(j[3] for j in jobs)
+gz_total = sum(j[4] for j in jobs)
+if dry_run:
+    print(f"would re-upload {len(jobs)} gzipped file(s): {raw_total / 1024:.1f} KB -> {gz_total / 1024:.1f} KB")
+    raise SystemExit(0)
+
+def upload(job):
+    out, rel, ctype, _raw, _comp = job
+    res = subprocess.run([
+        "aws", "--endpoint-url", endpoint, "s3", "cp", out, f"s3://{bucket}/{rel}",
+        "--content-encoding", "gzip", "--content-type", ctype,
+        "--cache-control", "no-cache", "--only-show-errors",
+    ], capture_output=True, text=True)
+    return rel, res
+
+failed = []
+with ThreadPoolExecutor(max_workers=8) as pool:
+    for rel, res in pool.map(upload, jobs):
+        if res.returncode != 0:
+            failed.append((rel, res.stderr.strip()))
+
+shutil.rmtree(stage, ignore_errors=True)
+if failed:
+    for rel, err in failed:
+        print(f"failed to upload {rel}: {err}", file=sys.stderr)
+    raise SystemExit(1)
+
+print(f"Re-uploaded {len(jobs)} gzipped file(s): {raw_total / 1024:.1f} KB -> {gz_total / 1024:.1f} KB")
+PY
+
 echo "==> Removing stale objects"
-python3 - "$BUILD_DIR" "$BUCKET" "$DRY_RUN" <<'PY'
+python3 - "$BUILD_DIR" "$BUCKET" "$S3_ENDPOINT" "$DRY_RUN" <<'PY'
 import json
 import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-build_dir, bucket, dry_run = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
+build_dir, bucket, endpoint, dry_run = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] == "1"
 
 local = set()
 for root, _, files in os.walk(build_dir):
@@ -80,15 +157,18 @@ for root, _, files in os.walk(build_dir):
 remote = []
 token = None
 while True:
-    cmd = ["yc", "storage", "s3api", "list-objects-v2", "--bucket", bucket, "--format", "json"]
+    cmd = [
+        "aws", "--endpoint-url", endpoint, "s3api", "list-objects-v2",
+        "--bucket", bucket, "--output", "json",
+    ]
     if token:
         cmd += ["--continuation-token", token]
     out = subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
     data = json.loads(out)
-    remote.extend(item["key"] for item in data.get("contents", []))
-    if not data.get("is_truncated"):
+    remote.extend(item["Key"] for item in data.get("Contents", []))
+    if not data.get("IsTruncated"):
         break
-    token = data.get("next_continuation_token")
+    token = data.get("NextContinuationToken")
     if not token:
         break
 
@@ -104,7 +184,7 @@ if dry_run:
 
 def delete(key):
     res = subprocess.run(
-        ["yc", "storage", "s3", "rm", f"s3://{bucket}/{key}", "--quiet"],
+        ["aws", "--endpoint-url", endpoint, "s3", "rm", f"s3://{bucket}/{key}", "--quiet"],
         capture_output=True, text=True,
     )
     return key, res

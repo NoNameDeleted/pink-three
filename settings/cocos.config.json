@@ -12,13 +12,11 @@
                 "includeModules": [
                     "base",
                     "gfx-webgl2",
-                    "animation",
                     "3d",
                     "2d",
                     "ui",
                     "graphics",
-                    "audio",
-                    "custom-pipeline"
+                    "audio"
                 ],
                 "noDeprecatedFeatures": {
                     "value": true,
@@ -38,6 +36,152 @@
     "builder": {
         "common": {
             "startScene": "5f3e4bfb-a9f3-42e7-841d-805f1ec10123"
+        },
+        "textureCompressConfig": {
+            "userPreset": {
+                "1798668852259-ovfxwt": {
+                    "name": "my preset",
+                    "options": {
+                        "web": {
+                            "webp": {
+                                "quality": 80
+                            }
+                        }
+                    }
+                }
+            },
+            "defaultConfig": {
+                "default": {
+                    "name": "Default Opaque",
+                    "options": {
+                        "miniGame": {
+                            "etc1_rgb": {
+                                "quality": "fast"
+                            },
+                            "pvrtc_4bits_rgb": {
+                                "quality": "fast"
+                            },
+                            "jpg": {
+                                "quality": 80
+                            }
+                        },
+                        "android": {
+                            "astc_8x8": {
+                                "quality": "medium"
+                            },
+                            "etc1_rgb": {
+                                "quality": "fast"
+                            },
+                            "jpg": {
+                                "quality": 80
+                            }
+                        },
+                        "harmonyos-next": {
+                            "astc_8x8": {
+                                "quality": "medium"
+                            },
+                            "etc1_rgb": {
+                                "quality": "fast"
+                            },
+                            "jpg": {
+                                "quality": 80
+                            }
+                        },
+                        "ios": {
+                            "astc_8x8": {
+                                "quality": "medium"
+                            },
+                            "pvrtc_4bits_rgb": {
+                                "quality": "fast"
+                            },
+                            "jpg": {
+                                "quality": 80
+                            }
+                        },
+                        "web": {
+                            "astc_8x8": {
+                                "quality": "medium"
+                            },
+                            "etc1_rgb": {
+                                "quality": "fast"
+                            },
+                            "pvrtc_4bits_rgb": {
+                                "quality": "fast"
+                            },
+                            "png": {
+                                "quality": 80
+                            }
+                        },
+                        "pc": {}
+                    }
+                },
+                "transparent": {
+                    "name": "Default Transparent",
+                    "options": {
+                        "miniGame": {
+                            "etc1_rgb_a": {
+                                "quality": "fast"
+                            },
+                            "pvrtc_4bits_rgb_a": {
+                                "quality": "fast"
+                            },
+                            "png": {
+                                "quality": 80
+                            }
+                        },
+                        "android": {
+                            "astc_8x8": {
+                                "quality": "medium"
+                            },
+                            "etc1_rgb_a": {
+                                "quality": "fast"
+                            },
+                            "png": {
+                                "quality": 80
+                            }
+                        },
+                        "harmonyos-next": {
+                            "astc_8x8": {
+                                "quality": "medium"
+                            },
+                            "etc1_rgb_a": {
+                                "quality": "fast"
+                            },
+                            "png": {
+                                "quality": 80
+                            }
+                        },
+                        "ios": {
+                            "astc_8x8": {
+                                "quality": "medium"
+                            },
+                            "pvrtc_4bits_rgb_a": {
+                                "quality": "fast"
+                            },
+                            "png": {
+                                "quality": 80
+                            }
+                        },
+                        "web": {
+                            "astc_8x8": {
+                                "quality": "medium"
+                            },
+                            "etc1_rgb_a": {
+                                "quality": "fast"
+                            },
+                            "pvrtc_4bits_rgb_a": {
+                                "quality": "fast"
+                            },
+                            "png": {
+                                "quality": 80
+                            }
+                        },
+                        "pc": {}
+                    }
+                }
+            },
+            "customConfigs": {},
+            "genMipmaps": true
         }
     },
     "version": "1.0.0",

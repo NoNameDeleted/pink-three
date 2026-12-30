@@ -65,13 +65,21 @@
   },
   {
     "name": "person_10",
-    "autor": "",
-    "link": ""
+    "autor": "Pixel Gas Mask",
+    "link": "https://t.me/pixel_gas_mask/348",
+    "front": "ash/ash_front",
+    "back": "ash/ash_back"
   },
   {
     "name": "person_11",
-    "autor": "",
-    "link": ""
+    "autor": "MadExp",
+    "link": "https://t.me/madeexp/398",
+    "front": "garland/seija_kijin/seija_kijin_front",
+    "back": "garland/seija_kijin/seija_kijin_back",
+    "music": "garland/seija_kijin/florp",
+    "musicBpm": 190,
+    "musicOffset": 0.25,
+    "soundWord": "тууу"
   },
   {
     "name": "person_12",

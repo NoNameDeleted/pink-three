@@ -1,7 +1,8 @@
 import { Camera, math, Node, SpriteRenderer, Vec3 } from 'cc';
 import { ModelRuntime, PersonRuntime, ToyRuntime } from './ToySceneTypes';
-import { DEG, FOCUS_ORBIT_EXIT_ANGLE } from './ToySceneConstants';
+import { DEG, FOCUS_ORBIT_EXIT_ANGLE, ORBIT_MIN_DISTANCE_SPEED_FACTOR } from './ToySceneConstants';
 import { modelWorldBounds, personHeight, shortestAngle } from './ToySceneMath';
+import { PEOPLE_FRAME_SIZE } from './PeopleFrameSizes';
 import { VisibilityController } from './VisibilityController';
 
 export interface CameraFocusHost {
@@ -41,6 +42,7 @@ export class CameraFocusController {
     private distance = 700;
     private homeDistance = 700;
     private focusDistance = 400;
+    private orbitReferenceDistance = 700;
 
     private baseRadius = 400;
     private minDistance = 220;
@@ -193,10 +195,21 @@ export class CameraFocusController {
             for (const person of peopleRoot.children) {
                 const wp = person.getWorldPosition(new Vec3());
                 const frame = person.getComponent(SpriteRenderer)?.spriteFrame;
-                if (!frame) continue;
-                const units = 1 / (frame.pixelsToUnit || 100);
-                const hw = (frame.rect.width * units * Math.abs(person.worldScale.x)) / 2;
-                const hh = (frame.rect.height * units * Math.abs(person.worldScale.y)) / 2;
+                let width: number;
+                let height: number;
+                let pixelsToUnit: number;
+                if (frame) {
+                    width = frame.rect.width;
+                    height = frame.rect.height;
+                    pixelsToUnit = frame.pixelsToUnit || 100;
+                } else {
+                    const size = PEOPLE_FRAME_SIZE[person.name];
+                    if (!size) continue;
+                    [width, height, pixelsToUnit] = size;
+                }
+                const units = 1 / (pixelsToUnit || 100);
+                const hw = (width * units * Math.abs(person.worldScale.x)) / 2;
+                const hh = (height * units * Math.abs(person.worldScale.y)) / 2;
                 minX = Math.min(minX, wp.x - hw); maxX = Math.max(maxX, wp.x + hw);
                 minY = Math.min(minY, wp.y - hh); maxY = Math.max(maxY, wp.y + hh);
                 minZ = Math.min(minZ, wp.z - hw); maxZ = Math.max(maxZ, wp.z + hw);
@@ -218,6 +231,7 @@ export class CameraFocusController {
         this.minFocus = this.baseRadius * 0.03;
 
         this.homeDistance = this.baseRadius * 1.55;
+        this.orbitReferenceDistance = this.homeDistance;
         this.distance = this.homeDistance;
         this.focusDistance = this.baseRadius * 0.6;
 
@@ -342,10 +356,21 @@ export class CameraFocusController {
         this.host.visibility.applyVisibility();
     }
 
+    // Closer than the overview distance rotates proportionally slower so
+    // close-ups do not spin too fast; farther away keeps the full speed.
+    private getOrbitSpeedFactor(): number {
+        // Orbiting a focused paper doll keeps the full speed at any distance.
+        if (this.focusedPerson) return 1;
+        if (this.orbitReferenceDistance <= 0) return 1;
+        const ratio = this.distance / this.orbitReferenceDistance;
+        return Math.max(ORBIT_MIN_DISTANCE_SPEED_FACTOR, Math.min(1, ratio));
+    }
+
     // Shared orbit update for both mouse and touch. `dy` is bottom-up.
     orbit(dx: number, dy: number): void {
-        // Horizontal: unchanged (matches the original feel).
-        const azDelta = -dx * 0.35 * DEG;
+        const speedFactor = this.getOrbitSpeedFactor();
+        // Horizontal: unchanged at overview distance; scaled down in close-up.
+        const azDelta = -dx * 0.13 * speedFactor * DEG;
         this.azimuth += azDelta;
 
         if (this.focusPoint) {
@@ -370,7 +395,7 @@ export class CameraFocusController {
         );
         this.targetElevation = this.elevation;
 
-        this.spinSpeed = Math.abs(dx * 6);
+        this.spinSpeed = Math.abs(dx * 6) * speedFactor;
         this.spinVelocity = azDelta * 45;
     }
 

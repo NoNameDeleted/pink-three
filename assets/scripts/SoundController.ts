@@ -39,6 +39,7 @@ export interface SoundHost {
     getAuthorLabel(): Label | null;
     getCard(): Node | null;
     getAuthorNameBaseScale(): Vec3;
+    getFocusedPerson(): PersonRuntime | null;
 }
 
 export class SoundController {
@@ -51,8 +52,17 @@ export class SoundController {
     private soundOffIcon: SpriteFrame | null = null;
     private soundEnabled = false;
     private audioSource: AudioSource | null = null;
+    private musicSource: AudioSource | null = null;
     private personSounds = new Map<string, AudioClip[]>();
+    private musicClips = new Map<string, AudioClip>();
     private lastSoundIndex = new Map<string, number>();
+    private lastMusicFocusPerson: PersonRuntime | null = null;
+    private playingMusicPerson: PersonRuntime | null = null;
+    private musicElapsed = 0;
+    private lastTriggeredBeat = -1;
+    private iconsRequested = false;
+    private pendingSoundClips = 0;
+    private soundsLoaded = false;
 
     private soundPulseElapsed = 0;
     private soundPulseActive = false;
@@ -73,6 +83,11 @@ export class SoundController {
 
     addAudioSource(): void {
         this.audioSource = this.host.node.addComponent(AudioSource);
+        this.audioSource.playOnAwake = false;
+        // Separate source so click one-shots never interrupt the focus track.
+        this.musicSource = this.host.node.addComponent(AudioSource);
+        this.musicSource.playOnAwake = false;
+        this.musicSource.loop = true;
     }
 
     bind(): void {
@@ -94,7 +109,14 @@ export class SoundController {
         if (initialIcon) this.soundOffIcon = initialIcon;
         this.updateSoundButton();
         this.layout();
+    }
 
+    // Toggle icons are fetched only once the first frame is on screen, so they
+    // never delay the scene appearing. Until then the sprite baked into the
+    // scene is used.
+    loadIcons(): void {
+        if (this.iconsRequested || !this.soundToggleIcon) return;
+        this.iconsRequested = true;
         resources.load('icons/sound-icon/spriteFrame', SpriteFrame, (err, sf) => {
             if (err || !sf) {
                 console.warn('[ToyScene] failed to load icons/sound-icon', err);
@@ -131,6 +153,7 @@ export class SoundController {
         }
         view.off('canvas-resize', this.layout, this);
         view.off('design-resolution-changed', this.layout, this);
+        this.stopMusic();
     }
 
     layout(): void {
@@ -150,7 +173,15 @@ export class SoundController {
         }
     }
 
+    // True once every person sound and music track has been requested and
+    // resolved (used to start the last deferred asset stage).
+    isSoundsLoaded(): boolean {
+        return this.soundsLoaded;
+    }
+
     loadPersonSounds(peopleData: Map<string, PersonData>): void {
+        this.pendingSoundClips = 0;
+        this.soundsLoaded = false;
         for (const entry of peopleData.values()) {
             const paths: string[] = [];
             if (entry.sounds && entry.sounds.length > 0) {
@@ -162,7 +193,9 @@ export class SoundController {
             const clips: AudioClip[] = [];
             let loaded = 0;
             for (const path of paths) {
+                this.pendingSoundClips += 1;
                 resources.load(path, AudioClip, (err, clip) => {
+                    this.soundClipDone();
                     if (err || !clip) {
                         console.warn(`[ToyScene] failed to load sound ${path}`, err);
                     } else {
@@ -175,6 +208,79 @@ export class SoundController {
                 });
             }
         }
+        for (const entry of peopleData.values()) {
+            if (!entry.music) continue;
+            const path = entry.music;
+            this.pendingSoundClips += 1;
+            resources.load(path, AudioClip, (err, clip) => {
+                this.soundClipDone();
+                if (err || !clip) {
+                    console.warn(`[ToyScene] failed to load music ${path}`, err);
+                    return;
+                }
+                this.musicClips.set(entry.name, clip);
+            });
+        }
+        if (this.pendingSoundClips === 0) this.soundsLoaded = true;
+    }
+
+    private soundClipDone(): void {
+        if (this.pendingSoundClips > 0) this.pendingSoundClips -= 1;
+        if (this.pendingSoundClips === 0) this.soundsLoaded = true;
+    }
+
+    isMusicPlayingFor(person: PersonRuntime | null): boolean {
+        return !!person && this.playingMusicPerson === person && this.soundEnabled;
+    }
+
+    getMusicElapsed(): number {
+        return this.musicElapsed;
+    }
+
+    syncMusicNow(): void {
+        this.syncMusic();
+    }
+
+    private syncMusic(): void {
+        const focused = this.host.getFocusedPerson();
+        const musicPerson = focused && focused.data && focused.data.music ? focused : null;
+
+        if (musicPerson !== this.lastMusicFocusPerson) {
+            this.lastMusicFocusPerson = musicPerson;
+            this.musicElapsed = 0;
+            this.lastTriggeredBeat = -1;
+            // The music's muted feedback (rings and words) starts as soon as
+            // the doll is focused.
+            if (musicPerson && !this.soundEnabled) this.pulseSoundButton();
+        }
+
+        const shouldPlay = this.soundEnabled && musicPerson !== null;
+        if (shouldPlay && this.playingMusicPerson !== musicPerson) {
+            this.startMusic(musicPerson!);
+        } else if (!shouldPlay && this.playingMusicPerson) {
+            this.stopMusic();
+        }
+    }
+
+    private startMusic(person: PersonRuntime): void {
+        if (!this.musicSource) return;
+        const clip = this.musicClips.get(person.node.name);
+        if (!clip) return;
+        this.musicSource.stop();
+        this.musicSource.clip = clip;
+        this.musicSource.loop = true;
+        this.musicSource.volume = 1;
+        this.musicSource.play();
+        this.playingMusicPerson = person;
+        this.musicElapsed = 0;
+        this.lastTriggeredBeat = -1;
+    }
+
+    private stopMusic(): void {
+        if (this.musicSource) this.musicSource.stop();
+        this.playingMusicPerson = null;
+        this.musicElapsed = 0;
+        this.lastTriggeredBeat = -1;
     }
 
     playPersonSound(person: PersonRuntime): void {
@@ -211,18 +317,42 @@ export class SoundController {
     }
 
     update(dt: number): void {
+        this.syncMusic();
+        // The beat clock runs while a music person is focused, even muted, so
+        // the rings and the "тууу" words stay in rhythm without the track.
+        if (this.lastMusicFocusPerson) this.musicElapsed += dt;
+        this.updateMusicBeat();
         this.updateSoundPulse(dt);
         this.updateSoundWaves(dt);
         this.updateSoundWords(dt);
+    }
+
+    private updateMusicBeat(): void {
+        const person = this.lastMusicFocusPerson;
+        const data = person ? person.data : null;
+        if (this.soundEnabled || !person || !data || !data.music) return;
+        const bpm = data.musicBpm || 190;
+        const offset = data.musicOffset !== undefined ? data.musicOffset : 0.25;
+        const period = 60 / Math.max(1, bpm);
+        const beatPos = (this.musicElapsed - offset) / period;
+        if (beatPos < 0) return;
+        const beatIndex = Math.floor(beatPos);
+        if (beatIndex <= this.lastTriggeredBeat) return;
+        this.lastTriggeredBeat = beatIndex;
+
+        this.pulseSoundButton();
+        const word = data.soundWord || 'тууу';
+        this.spawnSoundWord(word, Math.max(0.5, period * 2.5));
     }
 
     private toggleSound(): void {
         this.soundEnabled = !this.soundEnabled;
         if (this.soundEnabled) this.stopSoundPulse();
         this.updateSoundButton();
+        this.syncMusic();
     }
 
-    private pulseSoundButton(): void {
+    pulseSoundButton(): void {
         if (!this.soundToggleNode) return;
         this.soundPulseElapsed = 0;
         this.soundPulseActive = true;

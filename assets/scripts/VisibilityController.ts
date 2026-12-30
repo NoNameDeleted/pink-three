@@ -14,6 +14,8 @@ import {
 } from 'cc';
 import { ModelRuntime, PersonRuntime, ToyRuntime } from './ToySceneTypes';
 import {
+    FOCUS_OCCLUSION_HIDE_DELAY,
+    FOCUS_OCCLUSION_SHOW_DELAY,
     PERSON_FOCUS_TREE_FRONT_DOT,
     TOGGLE_BAR_HEIGHT_RATIO,
     TOGGLE_BAR_MARGIN,
@@ -68,6 +70,10 @@ export class VisibilityController {
     private readonly occCameraPos = new Vec3();
     private readonly occModelMin = new Vec3();
     private readonly occModelMax = new Vec3();
+    private readonly occPersonPos = new Vec3();
+    // Time each person has continuously disagreed with its current hidden
+    // state, for the occlusion hysteresis.
+    private readonly occlusionTimers = new Map<PersonRuntime, number>();
 
     constructor(private readonly host: VisibilityHost) {}
 
@@ -264,24 +270,68 @@ export class VisibilityController {
             person.node.active = this.peopleVisible && !person.hiddenByFocus && !person.broken;
         }
         this.updateToggleButtons();
-        if (this.host.getFocusPoint()) this.updateFocusOcclusion();
+        if (this.host.getFocusPoint()) this.updateFocusOcclusion(0, true);
     }
 
     resetHiddenPeople(): void {
         for (const person of this.host.people) person.hiddenByFocus = false;
+        this.occlusionTimers.clear();
+    }
+
+    private setPersonHidden(person: PersonRuntime, hide: boolean): void {
+        person.hiddenByFocus = hide;
+        person.node.active = this.peopleVisible && !hide && !person.broken;
+    }
+
+    // The two figures immediately left and right of the focused one in the
+    // ring. Their rectangles overlap the focused figure when the garland is
+    // packed tightly, so hiding them just makes them flicker at the edge of
+    // the ray samples; keep them on screen.
+    private findRingNeighbors(focused: PersonRuntime): PersonRuntime[] {
+        const people = this.host.people;
+        if (people.length <= 2) return [];
+        focused.node.getWorldPosition(this.occPersonPos);
+        const focusAngle = Math.atan2(this.occPersonPos.x, this.occPersonPos.z);
+        let next: PersonRuntime | null = null;
+        let nextDelta = Infinity;
+        let prev: PersonRuntime | null = null;
+        let prevDelta = Infinity;
+        for (const person of people) {
+            if (person === focused) continue;
+            person.node.getWorldPosition(this.occPersonPos);
+            const angle = Math.atan2(this.occPersonPos.x, this.occPersonPos.z);
+            const delta = shortestAngle(angle - focusAngle);
+            if (delta > 1e-4) {
+                if (delta < nextDelta) {
+                    nextDelta = delta;
+                    next = person;
+                }
+            } else if (delta < -1e-4) {
+                if (-delta < prevDelta) {
+                    prevDelta = -delta;
+                    prev = person;
+                }
+            }
+        }
+        const result: PersonRuntime[] = [];
+        if (next) result.push(next);
+        if (prev) result.push(prev);
+        return result;
     }
 
     // Hide people that block the line of sight from the camera to the focused
-    // subject and restore them once they no longer cover it.
-    updateFocusOcclusion(): void {
+    // subject and restore them once they no longer cover it. Changes are
+    // debounced so borderline overlaps do not flicker; `immediate` skips the
+    // delay for one-off visibility syncs.
+    updateFocusOcclusion(dt = 0, immediate = false): void {
         const focusedPerson = this.host.getFocusedPerson();
         const focusedToy = this.host.getFocusedToy();
         const focusedModel = this.host.getFocusedModel();
         if (!this.host.getFocusPoint() || (!focusedPerson && !focusedToy && !focusedModel)) {
+            this.occlusionTimers.clear();
             for (const person of this.host.people) {
                 if (!person.hiddenByFocus) continue;
-                person.hiddenByFocus = false;
-                person.node.active = this.peopleVisible && !person.broken;
+                this.setPersonHidden(person, false);
             }
             return;
         }
@@ -290,13 +340,20 @@ export class VisibilityController {
         const sampleCount = this.fillFocusOcclusionSamples();
         if (!sampleCount) return;
         camera.node.getWorldPosition(this.occCameraPos);
+        const neighbors: PersonRuntime[] = focusedPerson ? this.findRingNeighbors(focusedPerson) : [];
 
         for (const person of this.host.people) {
-            let hide = false;
             if (
-                person !== focusedPerson
-                && spriteQuadWorld(person.node, person.sprite, this.occPersonQuad)
+                focusedPerson
+                && (person === focusedPerson || neighbors.indexOf(person) !== -1)
             ) {
+                this.occlusionTimers.delete(person);
+                if (person.hiddenByFocus) this.setPersonHidden(person, false);
+                continue;
+            }
+
+            let hide = false;
+            if (spriteQuadWorld(person.node, person.sprite, this.occPersonQuad)) {
                 for (let i = 0; i < sampleCount; i++) {
                     if (segmentHitsQuad(this.occCameraPos, this.occSamples[i], this.occPersonQuad)) {
                         hide = true;
@@ -304,9 +361,23 @@ export class VisibilityController {
                     }
                 }
             }
-            if (person.hiddenByFocus === hide) continue;
-            person.hiddenByFocus = hide;
-            person.node.active = this.peopleVisible && !hide && !person.broken;
+            if (person.hiddenByFocus === hide) {
+                this.occlusionTimers.delete(person);
+                continue;
+            }
+            if (immediate) {
+                this.occlusionTimers.delete(person);
+                this.setPersonHidden(person, hide);
+                continue;
+            }
+            const elapsed = (this.occlusionTimers.get(person) ?? 0) + dt;
+            const delay = hide ? FOCUS_OCCLUSION_HIDE_DELAY : FOCUS_OCCLUSION_SHOW_DELAY;
+            if (elapsed >= delay) {
+                this.occlusionTimers.delete(person);
+                this.setPersonHidden(person, hide);
+            } else {
+                this.occlusionTimers.set(person, elapsed);
+            }
         }
     }
 

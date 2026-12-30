@@ -138,7 +138,10 @@ CCProgram oilbg-fs %{
     acc = addBlob(acc, s, blobA[7].xy * blobScale, blobA[7].zw, blobB[7].xy, vec3(0.240, 0.115, 0.390), blobB[7].z, ragK, period);
     acc = addBlob(acc, s, blobA[8].xy * blobScale, blobA[8].zw, blobB[8].xy, vec3(0.038, 0.155, 0.245), blobB[8].z, ragK, period);
     acc = addBlob(acc, s, blobA[9].xy * blobScale, blobA[9].zw, blobB[9].xy, vec3(0.040, 0.095, 0.215), blobB[9].z, ragK, period);
-    vec3 col = acc.rgb / acc.a;
+    // Keep the colored paint layers, but use a light gray canvas outside them.
+    vec3 paint = acc.rgb / acc.a;
+    float paintCoverage = smoothstep(0.18, 0.85, acc.a);
+    vec3 col = mix(vec3(0.74, 0.75, 0.78), paint, paintCoverage);
 
     float sA = nA - 0.5;
     float sB = nB - 0.5;
@@ -209,7 +212,7 @@ CCProgram oilbg-fs %{
 
     float vigR = length((uv - 0.5) * vec2(0.78, 0.95));
     float vig = 0.68 + 0.32 * (1.0 - smoothstep(0.26, 1.10, vigR));
-    col *= vig * 0.90;
+    col *= mix(1.0, vig * 0.90, 0.35);
 
     return vec4(clamp(col, 0.0, 1.0), 1.0);
   }

@@ -3,9 +3,7 @@
   "importer": "gltf",
   "imported": true,
   "uuid": "3e88ad57-c6ee-4393-aa54-1e60c945071c",
-  "files": [
-    "__original-animation-0.bin"
-  ],
+  "files": [],
   "subMetas": {
     "28448": {
       "importer": "gltf-material",
@@ -401,29 +399,6 @@
       ],
       "subMetas": {}
     },
-    "a185a": {
-      "importer": "gltf-animation",
-      "uuid": "3e88ad57-c6ee-4393-aa54-1e60c945071c@a185a",
-      "displayName": "",
-      "id": "a185a",
-      "name": "Neko ark.animation",
-      "userData": {
-        "gltfIndex": 0,
-        "wrapMode": 2,
-        "sample": 30,
-        "span": {
-          "from": 0,
-          "to": 1
-        },
-        "events": []
-      },
-      "ver": "1.0.18",
-      "imported": true,
-      "files": [
-        ".bin"
-      ],
-      "subMetas": {}
-    },
     "3dd56": {
       "importer": "gltf-embeded-image",
       "uuid": "3e88ad57-c6ee-4393-aa54-1e60c945071c@3dd56",
@@ -600,22 +575,6 @@
         }
       ]
     },
-    "animationImportSettings": [
-      {
-        "name": "Neko ark",
-        "duration": 1,
-        "fps": 30,
-        "splits": [
-          {
-            "name": "Neko ark",
-            "from": 0,
-            "to": 1,
-            "wrapMode": 2,
-            "previousId": "a185a"
-          }
-        ]
-      }
-    ],
     "assetFinder": {
       "meshes": [
         "3e88ad57-c6ee-4393-aa54-1e60c945071c@057cb",

@@ -3,12 +3,16 @@ import {
     Camera,
     Component,
     director,
+    Director,
+    Font,
     geometry,
+    instantiate,
     JsonAsset,
     Label,
     math,
     MeshRenderer,
     Node,
+    Prefab,
     Quat,
     resources,
     SpriteFrame,
@@ -18,9 +22,16 @@ import {
 } from 'cc';
 import { PersonData, PersonRuntime, ToyData, ToyRuntime, ModelRuntime } from './ToySceneTypes';
 import {
+    DANCE_DEFAULT_BEAT_OFFSET,
+    DANCE_DEFAULT_BPM,
+    DANCE_SQUASH_X,
+    DANCE_SQUASH_Y,
+    DANCE_YAW_DEG,
     DEG,
     MODEL_FRONT_ANGLE,
     MODEL_NAMES,
+    MODEL_PLACEMENT,
+    MODEL_RESOURCES,
     SPRITE,
     SWING,
 } from './ToySceneConstants';
@@ -34,6 +45,7 @@ import { InputController } from './InputController';
 import { BackgroundController } from './BackgroundController';
 import { GroundController } from './GroundController';
 import { HitEffectController } from './HitEffectController';
+import { PersonMemeController } from './PersonMemeController';
 
 const { ccclass, property } = _decorator;
 
@@ -73,6 +85,23 @@ export class ToyScene extends Component {
     private people: PersonRuntime[] = [];
     private peopleData = new Map<string, PersonData>();
     private personSidesRequested = new Set<string>();
+    private dancingPerson: PersonRuntime | null = null;
+
+    // Deferred asset loading: scene dependencies are limited to the tree and
+    // UI, everything else starts after the first drawn frame.
+    private firstFrameShown = false;
+    private toysReady = false;
+    private peopleDataReady = false;
+    private framesLoading = false;
+    private modelsLoading = false;
+    private soundsLoading = false;
+    private modelsRequested = false;
+    // Completion flags of the deferred loads that run before the three hanging
+    // 3D ornaments: those are the last thing to arrive.
+    private fontLoaded = false;
+    private framesLoaded = false;
+    private personSidesLoaded = false;
+    private pendingPersonSides = 0;
 
     // Spin dynamics shared with the toy pendulum.
     private swingDrive = 0;
@@ -92,6 +121,7 @@ export class ToyScene extends Component {
     private background: BackgroundController;
     private ground: GroundController;
     private hitEffect: HitEffectController;
+    private personMeme: PersonMemeController;
 
     // Exposed for debugging in the browser: window.__toyScene.
     public debugToy(name: string): string | null {
@@ -150,6 +180,7 @@ export class ToyScene extends Component {
             getAuthorLabel: () => this.authorCard.getAuthorLabel(),
             getCard: () => this.authorCard.getCard(),
             getAuthorNameBaseScale: () => this.authorCard.getAuthorNameBaseScale(),
+            getFocusedPerson: () => this.cameraFocus ? this.cameraFocus.getFocusedPerson() : null,
         });
         this.sound.bind();
 
@@ -159,6 +190,12 @@ export class ToyScene extends Component {
             hideCard: () => this.authorCard.hideCard(),
             isDragging: () => this.input ? this.input.isDragging() : false,
             isPanning: () => this.input ? this.input.isPanning() : false,
+        });
+        this.personMeme = new PersonMemeController({
+            getCamera: () => this.camera,
+            getFocusedPerson: () => this.cameraFocus.getFocusedPerson(),
+            getFont: () => this.authorLabel ? this.authorLabel.font : null,
+            getCard: () => this.authorCard.getCard(),
         });
         this.input = new InputController({
             cameraFocus: this.cameraFocus,
@@ -179,10 +216,10 @@ export class ToyScene extends Component {
     }
 
     protected start(): void {
-        // Prefab instances are fully instantiated by `start`, so their meshes
-        // and world bounds are available here.
-        this.bindModels();
         this.visibility.applyVisibility();
+        // Sprites, font and 3D ornaments are loaded only once the first frame
+        // is on screen, so the scene itself can appear sooner.
+        director.once(Director.EVENT_AFTER_DRAW, () => this.onFirstFrame());
     }
 
     protected update(dt: number): void {
@@ -192,10 +229,13 @@ export class ToyScene extends Component {
         this.cameraFocus.update(dt);
         this.background.update();
         this.updatePeopleSides();
+        this.personMeme.update();
+        this.tryStartModels();
         this.authorCard.updatePulse(dt);
-        this.visibility.updateFocusOcclusion();
+        this.visibility.updateFocusOcclusion(dt);
         this.authorCard.updateConfetti(dt);
         this.sound.update(dt);
+        this.updatePersonDance();
         this.hitEffect.update(dt);
     }
 
@@ -211,6 +251,11 @@ export class ToyScene extends Component {
         this.authorCard.disable();
         this.visibility.disable();
         this.sound.disable();
+        this.personMeme.hide();
+        if (this.dancingPerson) {
+            this.resetPersonTransform(this.dancingPerson);
+            this.dancingPerson = null;
+        }
     }
 
     private resolveReferences(): void {
@@ -254,10 +299,102 @@ export class ToyScene extends Component {
             const list = asset.json as ToyData[];
             this.collectRuntime(list);
             this.visibility.applyVisibility();
-            this.loadFrames();
+            this.toysReady = true;
+            this.tryLoadFrames();
             this.cameraFocus.fitSceneBounds(this.toys, this.peopleRoot);
             this.cameraFocus.applyCamera();
         });
+    }
+
+    private onFirstFrame(): void {
+        if (!this.isValid) return;
+        this.firstFrameShown = true;
+        this.loadFont();
+        this.sound.loadIcons();
+        this.tryLoadFrames();
+        this.tryLoadPersonSides();
+        this.tryLoadSounds();
+    }
+
+    // The hanging 3D ornaments are the heaviest and least important part of the
+    // scene (the tree, the paper dolls and the sprite toys are already there),
+    // so they only start downloading once everything else is in.
+    private tryStartModels(): void {
+        if (this.modelsRequested) return;
+        if (!this.firstFrameShown || !this.fontLoaded) return;
+        if (!this.framesLoaded || !this.personSidesLoaded) return;
+        if (!this.sound.isSoundsLoaded()) return;
+        this.modelsRequested = true;
+        this.loadModels();
+    }
+
+    private tryLoadFrames(): void {
+        if (!this.firstFrameShown || !this.toysReady || this.framesLoading) return;
+        this.framesLoading = true;
+        this.loadFrames();
+    }
+
+    private tryLoadPersonSides(): void {
+        if (!this.firstFrameShown || !this.peopleDataReady) return;
+        this.loadPersonSides();
+    }
+
+    // Music tracks and one-shot sounds are only fetched once the first frame is
+    // on screen, so they never delay the scene appearing.
+    private tryLoadSounds(): void {
+        if (!this.firstFrameShown || !this.peopleDataReady || this.soundsLoading) return;
+        this.soundsLoading = true;
+        this.sound.loadPersonSounds(this.peopleData);
+    }
+
+    private loadFont(): void {
+        resources.load('OSPixelSansRus', Font, (err, font) => {
+            if (err || !font) {
+                console.warn('[ToyScene] failed to load font', err);
+                this.fontLoaded = true;
+                return;
+            }
+            this.fontLoaded = true;
+            const scene = director.getScene();
+            if (!scene) return;
+            for (const label of scene.getComponentsInChildren(Label)) {
+                label.useSystemFont = false;
+                label.font = font;
+            }
+        });
+    }
+
+    private loadModels(): void {
+        if (this.modelsLoading) return;
+        this.modelsLoading = true;
+        let pending = MODEL_NAMES.length;
+        const done = (): void => {
+            pending -= 1;
+            if (pending > 0 || !this.isValid) return;
+            // Let the newly attached prefabs run onLoad and create their models
+            // before measuring bounds.
+            this.scheduleOnce(() => this.bindModels(), 0);
+        };
+        for (const name of MODEL_NAMES) {
+            resources.load(MODEL_RESOURCES[name], Prefab, (err, prefab) => {
+                if (err || !prefab) {
+                    console.warn(`[ToyScene] failed to load model ${name}`, err);
+                    done();
+                    return;
+                }
+                if (!this.isValid) return;
+                const node = instantiate(prefab) as Node;
+                node.name = name;
+                const placement = MODEL_PLACEMENT[name];
+                if (placement) {
+                    node.setPosition(placement.position[0], placement.position[1], placement.position[2]);
+                    node.setRotationFromEuler(0, 0, 0);
+                    node.setScale(placement.scale, placement.scale, placement.scale);
+                }
+                node.parent = this.treeGroup ?? this.node;
+                done();
+            });
+        }
     }
 
     private loadPeopleData(): void {
@@ -271,8 +408,9 @@ export class ToyScene extends Component {
                 if (entry && entry.name) this.peopleData.set(entry.name, entry);
             }
             this.assignPeopleData();
-            this.sound.loadPersonSounds(this.peopleData);
-            this.loadPersonSides();
+            this.peopleDataReady = true;
+            this.tryLoadPersonSides();
+            this.tryLoadSounds();
         });
     }
 
@@ -401,6 +539,7 @@ export class ToyScene extends Component {
             });
         }
         console.log(`[ToyScene] 3D models bound: ${this.models.length}`);
+        this.visibility.applyVisibility();
     }
 
     private bindPeopleSides(): void {
@@ -422,6 +561,7 @@ export class ToyScene extends Component {
                 front: null,
                 back: null,
                 baseScale: person.scale.clone(),
+                baseEuler: person.eulerAngles.clone(),
                 showingBack: null,
                 data: null,
                 hiddenByFocus: false,
@@ -432,7 +572,7 @@ export class ToyScene extends Component {
         }
 
         this.assignPeopleData();
-        this.loadPersonSides();
+        this.tryLoadPersonSides();
     }
 
     private loadPersonSides(): void {
@@ -443,7 +583,10 @@ export class ToyScene extends Component {
             this.personSidesRequested.add(person.node.name);
 
             const loadSide = (path: string, assign: (sf: SpriteFrame) => void): void => {
+                this.pendingPersonSides += 1;
                 resources.load(`${path}/spriteFrame`, SpriteFrame, (err, sf) => {
+                    if (this.pendingPersonSides > 0) this.pendingPersonSides -= 1;
+                    if (this.pendingPersonSides === 0) this.personSidesLoaded = true;
                     if (err || !sf) {
                         console.warn(`[ToyScene] failed to load ${path}`, err);
                         return;
@@ -454,6 +597,7 @@ export class ToyScene extends Component {
             loadSide(data.front, (sf) => { person.front = sf; });
             loadSide(data.back, (sf) => { person.back = sf; });
         }
+        if (this.pendingPersonSides === 0) this.personSidesLoaded = true;
     }
 
     private updatePeopleSides(): void {
@@ -480,32 +624,90 @@ export class ToyScene extends Component {
         }
     }
 
-    private loadFrames(): void {
-        let toysDone = 0;
-        let framesTotal = 0;
-        for (const toy of this.toys) {
-            const names = toy.data.frames;
-            if (!names.length) { toysDone++; continue; }
-            const frames: SpriteFrame[] = new Array(names.length);
-            let remaining = names.length;
-            names.forEach((base, i) => {
-                resources.load(`toys/${base}/spriteFrame`, SpriteFrame, (err, sf) => {
-                    if (!err && sf) frames[i] = sf;
-                    remaining -= 1;
-                    if (remaining === 0) {
-                        toy.frames = frames.filter(Boolean);
-                        framesTotal += toy.frames.length;
-                        if (toy.sprite && toy.frames.length) {
-                            toy.sprite.spriteFrame = toy.frames[0];
-                        }
-                        toysDone++;
-                        if (toysDone === this.toys.length) {
-                            console.log(`[ToyScene] frames loaded: ${framesTotal}`);
-                        }
-                    }
-                });
-            });
+    private resetPersonTransform(person: PersonRuntime): void {
+        const s = person.baseScale;
+        const mirror = person.showingBack ? -1 : 1;
+        person.node.setScale(Math.abs(s.x) * mirror, s.y, s.z);
+        const e = person.baseEuler;
+        person.node.setRotationFromEuler(e.x, e.y, e.z);
+    }
+
+    // Dance the focused paper doll to its music: squash from top and bottom on
+    // every beat and sway left/right over two beats.
+    private updatePersonDance(): void {
+        const focused = this.cameraFocus.getFocusedPerson();
+        const active = focused && this.sound.isMusicPlayingFor(focused) ? focused : null;
+        if (this.dancingPerson && this.dancingPerson !== active) {
+            this.resetPersonTransform(this.dancingPerson);
+            this.dancingPerson = null;
         }
+        if (!active) return;
+        this.dancingPerson = active;
+
+        const data = active.data;
+        const bpm = data && data.musicBpm ? data.musicBpm : DANCE_DEFAULT_BPM;
+        const offset = data && data.musicOffset !== undefined
+            ? data.musicOffset
+            : DANCE_DEFAULT_BEAT_OFFSET;
+        const period = 60 / Math.max(1, bpm);
+        const beatPos = (this.sound.getMusicElapsed() - offset) / period;
+        let pulse = 0;
+        if (beatPos >= 0) {
+            const frac = beatPos - Math.floor(beatPos);
+            pulse = Math.pow(1 - frac, 2.4);
+        }
+
+        const scale = active.baseScale;
+        const mirror = active.showingBack ? -1 : 1;
+        active.node.setScale(
+            Math.abs(scale.x) * (1 + DANCE_SQUASH_X * pulse) * mirror,
+            scale.y * (1 - DANCE_SQUASH_Y * pulse),
+            scale.z,
+        );
+
+        const yaw = beatPos >= 0 ? Math.sin(beatPos * Math.PI) * DANCE_YAW_DEG : 0;
+        const euler = active.baseEuler;
+        active.node.setRotationFromEuler(euler.x, euler.y + yaw, euler.z);
+    }
+
+    // Every toy frame lives in the `toys/auto-atlas` sprite atlas, so the whole
+    // set is requested in a single batch: the engine downloads that atlas
+    // texture once and resolves all frames together, and the frames are then
+    // attached in one flush so the whole tree pops in at once instead of toy
+    // by toy.
+    private loadFrames(): void {
+        const paths: string[] = [];
+        for (const toy of this.toys) {
+            for (const base of toy.data.frames) paths.push(`toys/${base}/spriteFrame`);
+        }
+        if (!paths.length) {
+            this.framesLoaded = true;
+            return;
+        }
+
+        resources.load(paths, SpriteFrame, (err, assets) => {
+            if (err) console.warn('[ToyScene] failed to load toy frames', err);
+            // The result array follows the request order.
+            let offset = 0;
+            let framesTotal = 0;
+            for (const toy of this.toys) {
+                const names = toy.data.frames;
+                if (!names.length) continue;
+                const frames: SpriteFrame[] = [];
+                for (let i = 0; i < names.length; i++) {
+                    const sf = assets ? assets[offset + i] : null;
+                    if (sf) frames.push(sf);
+                }
+                offset += names.length;
+                toy.frames = frames;
+                toy.frameIndex = 0;
+                toy.frameTimer = 0;
+                framesTotal += frames.length;
+                if (toy.sprite && frames.length) toy.sprite.spriteFrame = frames[0];
+            }
+            this.framesLoaded = true;
+            console.log(`[ToyScene] frames loaded: ${framesTotal}`);
+        });
     }
 
     private updateToys(dt: number): void {
@@ -548,6 +750,7 @@ export class ToyScene extends Component {
     // --- picking ------------------------------------------------------------
 
     private pick(screen: math.Vec2): void {
+        this.personMeme.hide();
         const camera = this.camera;
         if (!camera) return;
 
@@ -642,8 +845,13 @@ export class ToyScene extends Component {
             if (hit === 'miss') this.hitEffect.sway(bestPerson);
             this.authorCard.showPersonCard(bestPerson);
             this.sound.playPersonSound(bestPerson);
-            if (this.cameraFocus.getFocusedPerson() !== bestPerson) {
+            const wasFocused = this.cameraFocus.getFocusedPerson() === bestPerson;
+            if (!wasFocused) {
                 this.cameraFocus.focusOnPerson(bestPerson);
+            }
+            this.sound.syncMusicNow();
+            if (bestPerson.node.name === 'person_05' && wasFocused) {
+                this.personMeme.show(bestPerson);
             }
             return;
         }
