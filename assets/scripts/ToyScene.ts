@@ -46,6 +46,7 @@ import { BackgroundController } from './BackgroundController';
 import { GroundController } from './GroundController';
 import { HitEffectController } from './HitEffectController';
 import { PersonMemeController } from './PersonMemeController';
+import { TutorController } from './TutorController';
 
 const { ccclass, property } = _decorator;
 
@@ -101,7 +102,12 @@ export class ToyScene extends Component {
     private fontLoaded = false;
     private framesLoaded = false;
     private personSidesLoaded = false;
-    private pendingPersonSides = 0;
+    private personSidesLoading = false;
+    // The HTML loading screen goes away right as the first scene frame is
+    // about to be drawn: the scene is ready to be shown at that point, and the
+    // remaining sprites (toy frames, person sprites, font, 3D ornaments) stream
+    // in afterwards without holding the curtain.
+    private loadingScreenHidden = false;
 
     // Spin dynamics shared with the toy pendulum.
     private swingDrive = 0;
@@ -122,6 +128,7 @@ export class ToyScene extends Component {
     private ground: GroundController;
     private hitEffect: HitEffectController;
     private personMeme: PersonMemeController;
+    private tutor: TutorController;
 
     // Exposed for debugging in the browser: window.__toyScene.
     public debugToy(name: string): string | null {
@@ -184,6 +191,9 @@ export class ToyScene extends Component {
         });
         this.sound.bind();
 
+        this.tutor = new TutorController();
+        this.tutor.bind();
+
         this.cameraFocus = new CameraFocusController({
             visibility: this.visibility,
             getCamera: () => this.camera,
@@ -203,8 +213,10 @@ export class ToyScene extends Component {
                 this.authorCard.getCard(),
                 this.visibility.getBar(),
                 this.sound.getBar(),
+                ...this.tutor.getUiNodes(),
             ],
             pick: (screen) => this.pick(screen),
+            closeOverlayAt: (x, y) => this.tutor.handlePointerDown(new math.Vec2(x, y)),
         });
 
         this.authorCard.hideCard();
@@ -217,9 +229,10 @@ export class ToyScene extends Component {
 
     protected start(): void {
         this.visibility.applyVisibility();
-        // Sprites, font and 3D ornaments are loaded only once the first frame
-        // is on screen, so the scene itself can appear sooner.
-        director.once(Director.EVENT_AFTER_DRAW, () => this.onFirstFrame());
+        // The loading screen is dismissed and the deferred assets (sprites,
+        // font, sounds, 3D ornaments) start downloading right before the first
+        // scene frame is drawn, so the scene itself appears as early as possible.
+        director.once(Director.EVENT_BEFORE_DRAW, () => this.onFirstFrame());
     }
 
     protected update(dt: number): void {
@@ -235,6 +248,7 @@ export class ToyScene extends Component {
         this.visibility.updateFocusOcclusion(dt);
         this.authorCard.updateConfetti(dt);
         this.sound.update(dt);
+        this.tutor.update(dt);
         this.updatePersonDance();
         this.hitEffect.update(dt);
     }
@@ -244,6 +258,7 @@ export class ToyScene extends Component {
         this.authorCard.enable();
         this.visibility.enable();
         this.sound.enable();
+        this.tutor.enable();
     }
 
     protected onDisable(): void {
@@ -251,6 +266,7 @@ export class ToyScene extends Component {
         this.authorCard.disable();
         this.visibility.disable();
         this.sound.disable();
+        this.tutor.disable();
         this.personMeme.hide();
         if (this.dancingPerson) {
             this.resetPersonTransform(this.dancingPerson);
@@ -294,6 +310,8 @@ export class ToyScene extends Component {
         resources.load('toydata', JsonAsset, (err, asset) => {
             if (err || !asset) {
                 console.error('[ToyScene] failed to load toydata', err);
+                this.framesLoaded = true;
+                this.maybeHideLoadingScreen();
                 return;
             }
             const list = asset.json as ToyData[];
@@ -309,10 +327,14 @@ export class ToyScene extends Component {
     private onFirstFrame(): void {
         if (!this.isValid) return;
         this.firstFrameShown = true;
+        // The web build's HTML loading screen (build-templates/web-mobile/index.ejs)
+        // is removed here, just before the first frame of the scene is drawn.
+        this.maybeHideLoadingScreen();
         this.loadFont();
         this.sound.loadIcons();
-        this.tryLoadFrames();
+        // Queue order: the paper dolls (people) come before the hanging toys.
         this.tryLoadPersonSides();
+        this.tryLoadFrames();
         this.tryLoadSounds();
     }
 
@@ -330,12 +352,23 @@ export class ToyScene extends Component {
 
     private tryLoadFrames(): void {
         if (!this.firstFrameShown || !this.toysReady || this.framesLoading) return;
+        // The toy atlas is requested only after the person sprites are already
+        // queued, so the people always load first.
+        if (!this.personSidesLoading && !this.personSidesLoaded) return;
         this.framesLoading = true;
         this.loadFrames();
     }
 
+    private maybeHideLoadingScreen(): void {
+        if (this.loadingScreenHidden || !this.firstFrameShown) return;
+        this.loadingScreenHidden = true;
+        (globalThis as any).__hideLoadingScreen?.();
+    }
+
+    // Person sprites start downloading as soon as peopledata is in, so they are
+    // usually already there by the first drawn frame.
     private tryLoadPersonSides(): void {
-        if (!this.firstFrameShown || !this.peopleDataReady) return;
+        if (!this.peopleDataReady) return;
         this.loadPersonSides();
     }
 
@@ -352,6 +385,7 @@ export class ToyScene extends Component {
             if (err || !font) {
                 console.warn('[ToyScene] failed to load font', err);
                 this.fontLoaded = true;
+                this.maybeHideLoadingScreen();
                 return;
             }
             this.fontLoaded = true;
@@ -361,6 +395,8 @@ export class ToyScene extends Component {
                 label.useSystemFont = false;
                 label.font = font;
             }
+            this.tutor.refresh();
+            this.maybeHideLoadingScreen();
         });
     }
 
@@ -575,29 +611,58 @@ export class ToyScene extends Component {
         this.tryLoadPersonSides();
     }
 
+    // All person sprites are fetched as one batch and attached in one flush, so
+    // the whole ring of paper dolls pops in together instead of person by
+    // person (which read as some figures being there and others arriving late).
     private loadPersonSides(): void {
+        if (this.personSidesLoading) return;
+        const requests: Array<{ person: PersonRuntime; path: string; side: 'front' | 'back' }> = [];
         for (const person of this.people) {
             const data = person.data;
-            if (!data || !data.front || !data.back) continue;
+            // A doll with only a `front` uses that same picture for both sides.
+            if (!data || !data.front) continue;
             if (this.personSidesRequested.has(person.node.name)) continue;
             this.personSidesRequested.add(person.node.name);
-
-            const loadSide = (path: string, assign: (sf: SpriteFrame) => void): void => {
-                this.pendingPersonSides += 1;
-                resources.load(`${path}/spriteFrame`, SpriteFrame, (err, sf) => {
-                    if (this.pendingPersonSides > 0) this.pendingPersonSides -= 1;
-                    if (this.pendingPersonSides === 0) this.personSidesLoaded = true;
-                    if (err || !sf) {
-                        console.warn(`[ToyScene] failed to load ${path}`, err);
-                        return;
-                    }
-                    assign(sf);
-                });
-            };
-            loadSide(data.front, (sf) => { person.front = sf; });
-            loadSide(data.back, (sf) => { person.back = sf; });
+            requests.push({ person, path: data.front, side: 'front' });
+            if (data.back && data.back !== data.front) {
+                requests.push({ person, path: data.back, side: 'back' });
+            }
         }
-        if (this.pendingPersonSides === 0) this.personSidesLoaded = true;
+        if (!requests.length) {
+            this.personSidesLoaded = true;
+            this.tryLoadFrames();
+            this.maybeHideLoadingScreen();
+            return;
+        }
+
+        this.personSidesLoading = true;
+        const paths = requests.map((r) => `${r.path}/spriteFrame`);
+        resources.load(paths, SpriteFrame, (err, assets) => {
+            this.personSidesLoading = false;
+            if (err) console.warn('[ToyScene] failed to load person sprites', err);
+            // The result array follows the request order.
+            let applied = 0;
+            for (let i = 0; i < requests.length; i++) {
+                const sf = assets ? assets[i] : null;
+                if (!sf) continue;
+                const r = requests[i];
+                if (r.side === 'front') r.person.front = sf;
+                else r.person.back = sf;
+                applied += 1;
+            }
+            for (const person of this.people) {
+                if (person.front && !person.back) person.back = person.front;
+            }
+            this.personSidesLoaded = true;
+            // Force the visible side to be re-evaluated so every doll switches
+            // to its own sprite in the same frame.
+            for (const person of this.people) person.showingBack = null;
+            this.updatePeopleSides();
+            console.log(`[ToyScene] person sprites loaded: ${applied}/${requests.length}`);
+            this.maybeHideLoadingScreen();
+        });
+        // The person sprites are queued now, so the toys may start downloading.
+        this.tryLoadFrames();
     }
 
     private updatePeopleSides(): void {
@@ -682,6 +747,7 @@ export class ToyScene extends Component {
         }
         if (!paths.length) {
             this.framesLoaded = true;
+            this.maybeHideLoadingScreen();
             return;
         }
 
@@ -707,6 +773,7 @@ export class ToyScene extends Component {
             }
             this.framesLoaded = true;
             console.log(`[ToyScene] frames loaded: ${framesTotal}`);
+            this.maybeHideLoadingScreen();
         });
     }
 

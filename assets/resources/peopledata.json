@@ -2,7 +2,9 @@
   {
     "name": "person_01",
     "autor": "Кубики безумия",
-    "link": "https://t.me/bugaga_super_pixel/836"
+    "link": "https://t.me/bugaga_super_pixel/836",
+    "front": "garland/ывфыв",
+    "back": "garland/ывфыв"
   },
   {
     "name": "person_02",
@@ -35,7 +37,9 @@
   {
     "name": "person_06",
     "autor": "MsGretowski",
-    "link": "https://t.me/MsGretovski"
+    "link": "https://t.me/MsGretovski",
+    "front": "garland/ddr",
+    "back": "garland/ddr"
   },
   {
     "name": "person_07",
@@ -51,24 +55,26 @@
     "front": "garland/bear/bear_front",
     "back": "garland/bear/bear_back",
     "sounds": [
-        "garland/bear/sound_1",
-        "garland/bear/sound_2",
-        "garland/bear/sound_3",
-        "garland/bear/sound_4"
+      "garland/bear/sound_1",
+      "garland/bear/sound_2",
+      "garland/bear/sound_3",
+      "garland/bear/sound_4"
     ],
     "soundWord": "рррр"
-},
+  },
   {
     "name": "person_09",
     "autor": "Хижина ситхума🍋",
-    "link": "https://t.me/sithuminhouse/146"
+    "link": "https://t.me/sithuminhouse/146",
+    "front": "garland/hornet",
+    "back": "garland/hornet"
   },
   {
     "name": "person_10",
     "autor": "Pixel Gas Mask",
     "link": "https://t.me/pixel_gas_mask/348",
-    "front": "ash/ash_front",
-    "back": "ash/ash_back"
+    "front": "garland/ash/ash_front",
+    "back": "garland/ash/ash_back"
   },
   {
     "name": "person_11",
@@ -83,13 +89,17 @@
   },
   {
     "name": "person_12",
-    "autor": "",
-    "link": ""
+    "autor": "pixelfolder",
+    "link": "https://t.me/pixelfolder/24052",
+    "front": "garland/cat/cat_front",
+    "back": "garland/cat/cat_back"
   },
   {
     "name": "person_13",
     "autor": "ЙЦУКЕН",
-    "link": "https://t.me/Ytsukennn"
+    "link": "https://t.me/Ytsukennn",
+    "front": "garland/tylerthekrisater_20261211182840",
+    "back": "garland/tylerthekrisater_20261211182840"
   },
   {
     "name": "person_14",
@@ -124,6 +134,8 @@
   {
     "name": "person_18",
     "autor": "Пиксели Асио",
-    "link": "https://t.me/asio_pixel/230"
+    "link": "https://t.me/asio_pixel/230",
+    "front": "garland/NYJohnRod",
+    "back": "garland/NYJohnRod"
   }
 ]

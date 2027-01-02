@@ -139,3 +139,40 @@ export const HIT_SWAY_AMPLITUDE = 10;
 export const HIT_SWAY_DECAY = 2.2;
 export const HIT_SWAY_OMEGA = 12;
 export const HIT_SWAY_DURATION = 1.3;
+
+// "?" help button next to the sound toggle and the short tutorial window it
+// opens. The window's top-left corner sits exactly on the button, so the
+// button looks like part of it, and the window unfolds out of that corner.
+export const TUTOR_BUTTON_SIZE = 88;       // same as the sound toggle
+export const TUTOR_BUTTON_GAP = 12;        // gap to the sound toggle
+export const TUTOR_ICON_Y_SHIFT = 0.23;   // of the icon font size, lifts the glyph to the centre
+export const TUTOR_PANEL_MAX_WIDTH = 820; // the panel widens up to the right buttons
+export const TUTOR_PANEL_PADDING_Y = 44;
+export const TUTOR_PANEL_PADDING_RIGHT = 50;
+export const TUTOR_PANEL_TEXT_GAP = 16;    // gap between the button and the text
+// The window's type is sized from the visible screen height: on portrait
+// screens the window spans the whole width (and covers the button bars),
+// on landscape screens it sits beside the buttons and stays compact.
+export const TUTOR_PANEL_COVER_FONT_RATIO = 0.03;  // of the visible screen height
+export const TUTOR_PANEL_SIDE_FONT_RATIO = 0.05;  // landscape
+export const TUTOR_PANEL_LINE_HEIGHT_RATIO = 1.0; // line height vs font size
+export const TUTOR_PANEL_TEXT_GAP_RATIO = 0.45;    // gap after the "?" button
+export const TUTOR_PANEL_PADDING_Y_RATIO = 0.75;   // top/bottom padding
+export const TUTOR_PANEL_PADDING_RIGHT_RATIO = 1.0; // right padding
+export const TUTOR_PANEL_FONT_SIZE = 48;
+export const TUTOR_PANEL_LINE_HEIGHT = 42;
+export const TUTOR_PANEL_SCREEN_MARGIN = 20;
+export const TUTOR_PANEL_MAX_HEIGHT_RATIO = 0.62; // of the visible screen height
+export const TUTOR_PANEL_OPEN_TIME = 0.26; // seconds, grows out of the button
+export const TUTOR_PANEL_CLOSE_TIME = 0.16; // seconds, collapses back into it
+export const TUTOR_PANEL_SLICE_SCALE = 4; // pixel frame stays crisp
+export const TUTOR_PANEL_FRAME_PX = 4;    // border of panels/dialogue_box_96x36 in texture px
+export const TUTOR_PANEL_FRAME_RATIO = 0.0083; // frame thickness of the visible screen height
+export const TUTOR_TEXT = [
+    '• Колесо мыши или щипок — приближение',
+    '• ПКМ или двойное касание — сдвиг камеры',
+    '• Клик по спрайту — просмотр и автор',
+    '• Кнопки справа — видимость ёлки и хоровода',
+    '• Кнопка звука — включить или выключить музыку',
+    '• Кнопка «?» — открыть или закрыть эту подсказку',
+].join('\n');

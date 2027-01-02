@@ -15,6 +15,9 @@ export interface InputHost {
     cameraFocus: CameraFocusController;
     getUiNodes(): Array<Node | null>;
     pick(screen: math.Vec2): void;
+    // Closes an open overlay window (the tutorial) if the tap is outside its
+    // button; returns true when the tap was used for that.
+    closeOverlayAt?(x: number, y: number): boolean;
 }
 
 export class InputController {
@@ -106,6 +109,12 @@ export class InputController {
 
     private onMouseDown(e: EventMouse): void {
         const loc = e.getLocation();
+        if (this.host.closeOverlayAt?.(loc.x, loc.y)) {
+            this.uiPointer = true;
+            this.dragging = false;
+            this.panning = false;
+            return;
+        }
         if (this.pointerOverUI(loc.x, loc.y)) {
             this.uiPointer = true;
             this.dragging = false;
@@ -177,6 +186,12 @@ export class InputController {
             return;
         }
         const loc = e.getLocation();
+        if (this.host.closeOverlayAt?.(loc.x, loc.y)) {
+            this.uiPointer = true;
+            this.dragging = false;
+            this.touchId = null;
+            return;
+        }
         if (this.pointerOverUI(loc.x, loc.y)) {
             this.uiPointer = true;
             this.dragging = false;

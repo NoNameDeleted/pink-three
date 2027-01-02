@@ -2,16 +2,22 @@
 // people sprite metas. Do not edit by hand: build.sh regenerates this file.
 // Entry: [trimmed width, trimmed height, pixelsToUnit].
 export const PEOPLE_FRAME_SIZE: Record<string, [number, number, number]> = {
+    person_01: [32, 56, 100],
     person_02: [64, 136, 100],
     person_03: [32, 57, 100],
     person_04: [30, 64, 100],
     person_05: [32, 48, 100],
+    person_06: [32, 45, 100],
     person_07: [32, 57, 100],
     person_08: [32, 54, 100],
+    person_09: [29, 45, 100],
     person_10: [49, 54, 100],
     person_11: [32, 48, 100],
+    person_12: [32, 49, 100],
+    person_13: [32, 56, 100],
     person_14: [32, 54, 100],
     person_15: [32, 50, 100],
     person_16: [32, 56, 100],
     person_17: [32, 47, 100],
+    person_18: [32, 49, 100],
 };

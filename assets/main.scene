@@ -17724,10 +17724,7 @@
       }
     ],
     "_visFlags": 0,
-    "_spriteFrame": {
-      "__uuid__": "8d76ec4c-73f9-4573-88d9-7e113748c1ad@f9941",
-      "__expectedType__": "cc.SpriteFrame"
-    },
+    "_spriteFrame": null,
     "_mode": 0,
     "_color": {
       "__type__": "cc.Color",
@@ -18127,10 +18124,7 @@
       }
     ],
     "_visFlags": 0,
-    "_spriteFrame": {
-      "__uuid__": "fdca71f8-b3ae-4903-940c-023a3e496063@f9941",
-      "__expectedType__": "cc.SpriteFrame"
-    },
+    "_spriteFrame": null,
     "_mode": 0,
     "_color": {
       "__type__": "cc.Color",
@@ -18370,10 +18364,7 @@
       }
     ],
     "_visFlags": 0,
-    "_spriteFrame": {
-      "__uuid__": "a365e59e-3243-4e05-8e92-ed9c99eaeb54@f9941",
-      "__expectedType__": "cc.SpriteFrame"
-    },
+    "_spriteFrame": null,
     "_mode": 0,
     "_color": {
       "__type__": "cc.Color",
@@ -18569,9 +18560,9 @@
     "_prefab": null,
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -168.69319308454433,
-      "y": 60.13204688511713,
-      "z": -186.49906744487367
+      "x": -168.693,
+      "y": 62.918,
+      "z": -186.499
     },
     "_lrot": {
       "__type__": "cc.Quat",
@@ -18613,10 +18604,7 @@
       }
     ],
     "_visFlags": 0,
-    "_spriteFrame": {
-      "__uuid__": "01cce721-0eca-4f82-a9f4-415f9c97315f@f9941",
-      "__expectedType__": "cc.SpriteFrame"
-    },
+    "_spriteFrame": null,
     "_mode": 0,
     "_color": {
       "__type__": "cc.Color",
@@ -18696,10 +18684,7 @@
       }
     ],
     "_visFlags": 0,
-    "_spriteFrame": {
-      "__uuid__": "0c830234-6b82-496b-96de-53e9106d4c8c@f9941",
-      "__expectedType__": "cc.SpriteFrame"
-    },
+    "_spriteFrame": null,
     "_mode": 0,
     "_color": {
       "__type__": "cc.Color",
@@ -19099,10 +19084,7 @@
       }
     ],
     "_visFlags": 0,
-    "_spriteFrame": {
-      "__uuid__": "27000b86-f331-451a-b06e-a52129deb386@f9941",
-      "__expectedType__": "cc.SpriteFrame"
-    },
+    "_spriteFrame": null,
     "_mode": 0,
     "_color": {
       "__type__": "cc.Color",
@@ -19243,7 +19225,7 @@
     "_priority": 1073741824,
     "_fov": 45,
     "_fovAxis": 0,
-    "_orthoHeight": 619.5219737856593,
+    "_orthoHeight": 497.77777777777777,
     "_near": 1,
     "_far": 2000,
     "_color": {
